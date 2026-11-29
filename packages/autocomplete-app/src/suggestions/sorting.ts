@@ -6,12 +6,36 @@ import { SETTINGS, getSetting } from "@easy-complete/api-bindings-wrappers";
 // e.g. git: { add: 2, push: 4 }
 type Index = Record<string, Record<string, number>>;
 
-const frequencyIndex: Index = JSON.parse(
-  localStorage.getItem("term_frequency_index_fig_only") || "{}",
-);
-const recencyIndex: Index = JSON.parse(
-  localStorage.getItem("term_frequency_index_fig_only_recency") || "{}",
-);
+const createNullMap = <T>(): Record<string, T> =>
+  Object.create(null) as Record<string, T>;
+
+const readIndex = (storageKey: string): Index => {
+  const index = createNullMap<Record<string, number>>();
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return index;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      for (const [cmd, entries] of Object.entries(parsed)) {
+        if (entries && typeof entries === "object" && !Array.isArray(entries)) {
+          const cmdMap = createNullMap<number>();
+          for (const [param, count] of Object.entries(entries)) {
+            if (typeof count === "number" && Number.isFinite(count)) {
+              cmdMap[param] = count;
+            }
+          }
+          index[cmd] = cmdMap;
+        }
+      }
+    }
+  } catch {
+    // Ignore corrupted or unavailable localStorage; start from an empty index.
+  }
+  return index;
+};
+
+const frequencyIndex: Index = readIndex("term_frequency_index_fig_only");
+const recencyIndex: Index = readIndex("term_frequency_index_fig_only_recency");
 
 // This function is called every time a user does an autocomplete command
 export const updateAutocompleteIndexFromUserInsert = (
@@ -20,30 +44,36 @@ export const updateAutocompleteIndexFromUserInsert = (
 ) => {
   if (param.includes("↪")) return;
 
-  const frequencyIndexCmd = frequencyIndex[cmd] || {};
-  const recencyIndexCmd = recencyIndex[cmd] || {};
+  const frequencyIndexCmd = frequencyIndex[cmd] ?? createNullMap<number>();
+  const recencyIndexCmd = recencyIndex[cmd] ?? createNullMap<number>();
 
-  frequencyIndex[cmd] = {
-    ...frequencyIndexCmd,
-    [param]: (frequencyIndexCmd[param] || 0) + 1,
-  };
+  frequencyIndex[cmd] = Object.assign(
+    createNullMap<number>(),
+    frequencyIndexCmd,
+    {
+      [param]: (frequencyIndexCmd[param] || 0) + 1,
+    },
+  );
 
-  recencyIndex[cmd] = {
-    ...recencyIndexCmd,
+  recencyIndex[cmd] = Object.assign(createNullMap<number>(), recencyIndexCmd, {
     [param]: Date.now(),
-  };
+  });
 
-  // Update frequency index
-  localStorage.setItem(
-    "term_frequency_index_fig_only",
-    JSON.stringify(frequencyIndex),
-  );
+  try {
+    // Update frequency index
+    localStorage.setItem(
+      "term_frequency_index_fig_only",
+      JSON.stringify(frequencyIndex),
+    );
 
-  // Update recency index
-  localStorage.setItem(
-    "term_frequency_index_fig_only_recency",
-    JSON.stringify(recencyIndex),
-  );
+    // Update recency index
+    localStorage.setItem(
+      "term_frequency_index_fig_only_recency",
+      JSON.stringify(recencyIndex),
+    );
+  } catch {
+    // Ignore storage quota / privacy-mode errors.
+  }
 };
 
 export const updatePriorities = (suggestions: Suggestion[], cmd: string) => {

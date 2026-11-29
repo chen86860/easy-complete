@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import {
   EditBufferNotifications,
   Event,
@@ -91,9 +91,13 @@ export const useFigSettings = (
 export const useFigKeypress = (
   keypressCallback: Parameters<typeof Keybindings.pressed>[0],
 ) => {
+  const callbackRef = useRef(keypressCallback);
+  callbackRef.current = keypressCallback;
+
   useFigSubscriptionEffect(
-    () => Keybindings.pressed(keypressCallback),
-    [keypressCallback],
+    () =>
+      Keybindings.pressed((notification) => callbackRef.current(notification)),
+    [],
   );
 };
 
@@ -143,13 +147,15 @@ export const useFigAutocomplete = (
 };
 
 export const useFigClearCache = () => {
-  useFigSubscriptionEffect(() =>
-    Event.subscribe("clear-cache", () => {
-      console.log("clearing cache");
-      window.resetCaches?.();
-      generatorCache.clear();
-      clearSpecIndex();
-      return { unsubscribe: false };
-    }),
+  useFigSubscriptionEffect(
+    () =>
+      Event.subscribe("clear-cache", () => {
+        console.log("clearing cache");
+        window.resetCaches?.();
+        generatorCache.clear();
+        clearSpecIndex();
+        return { unsubscribe: false };
+      }),
+    [],
   );
 };

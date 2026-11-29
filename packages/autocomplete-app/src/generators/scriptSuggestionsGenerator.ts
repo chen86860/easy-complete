@@ -85,9 +85,10 @@ export async function getScriptSuggestions(
     }
 
     // Generator can either output an array of strings or an array of suggestion objects.
+    // Leave `insertValue` unset for raw strings so insertion.ts escapes shell metacharacters.
     return result.map((item) =>
       typeof item === "string"
-        ? { type: "arg", name: item, insertValue: item, isDangerous }
+        ? { type: "arg", name: item, isDangerous }
         : { ...item, type: item.type || "arg" },
     );
   } catch (e) {

@@ -210,6 +210,7 @@ const updateSuggestions =
             "parserResult",
             "generatorStates",
             "historyRevision",
+            "settings",
           ]) ||
           !fieldsAreEqual(updatedState.figState, state.figState, [
             "cwd",
@@ -232,7 +233,7 @@ const updateSuggestions =
 
         // Recompute suggestions if we change visibility state or will be visible and
         // suggestions might change.
-        const { settings } = state;
+        const { settings } = updatedState;
         const suggestions = computeSuggestions(updatedState, settings);
         logger.info("Recomputed suggestions", { suggestions });
 
@@ -451,7 +452,6 @@ export const useAutocompleteStore = createWithEqualityFn<AutocompleteState>(
               cwd,
               buffer,
               cursorLocation,
-              aliases,
               shellContext,
             } = figState;
 
@@ -501,7 +501,7 @@ export const useAutocompleteStore = createWithEqualityFn<AutocompleteState>(
             try {
               const command = getCommandMemoized(
                 bufferSliced,
-                aliases,
+                figState.aliases,
                 cursorLocation,
               );
               return { figState, command };

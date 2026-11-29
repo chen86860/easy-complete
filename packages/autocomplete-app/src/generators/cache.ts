@@ -1,3 +1,5 @@
+const MAX_CACHE_ENTRIES = 500;
+
 class CacheEntry<T> {
   private lastFetch = 0;
 
@@ -14,10 +16,13 @@ class CacheEntry<T> {
   private async fetchSync(run: () => Promise<T>) {
     this.lastFetch = Date.now();
     this.promise = run();
-    this.value = await this.promise;
-    if (!this.isInitialized) this.isInitialized = true;
-    this.promise = undefined;
-    return this.value;
+    try {
+      this.value = await this.promise;
+      if (!this.isInitialized) this.isInitialized = true;
+      return this.value;
+    } finally {
+      this.promise = undefined;
+    }
   }
 
   private async fetchAsync(run: () => Promise<T>): Promise<T | undefined> {
@@ -59,22 +64,35 @@ class CacheEntry<T> {
 export class Cache {
   private cache = new Map<string, CacheEntry<unknown>>();
 
+  private getOrCreate(key: string): CacheEntry<unknown> {
+    const existing = this.cache.get(key);
+    if (existing) {
+      // Refresh insertion order for LRU eviction.
+      this.cache.delete(key);
+      this.cache.set(key, existing);
+      return existing;
+    }
+    if (this.cache.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = this.cache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.cache.delete(oldestKey);
+      }
+    }
+    const created = new CacheEntry();
+    this.cache.set(key, created);
+    return created;
+  }
+
   async entry<T>(
     key: string,
     run: () => Promise<T>,
     cache: Fig.Cache,
   ): Promise<T> {
-    if (!this.cache.has(key)) {
-      this.cache.set(key, new CacheEntry());
-    }
-    return this.cache.get(key)!.entry(run, cache) as Promise<T>;
+    return this.getOrCreate(key).entry(run, cache) as Promise<T>;
   }
 
   currentValue<T>(key: string, _cache: Fig.Cache): T | undefined {
-    if (!this.cache.has(key)) {
-      this.cache.set(key, new CacheEntry());
-    }
-    return this.cache.get(key)!.value as T | undefined;
+    return this.cache.get(key)?.value as T | undefined;
   }
 
   clear() {

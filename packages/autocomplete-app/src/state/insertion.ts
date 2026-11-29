@@ -51,7 +51,7 @@ const sendTextToTerminal = (
     // This assumes any search term that uses a space was done so by escaping
     // the space with a backslash.
     // A better solution is to map the search term to the actual user input string...
-    numCharsToDelete = queryTerm.replace(/\s/, "\\ ").length;
+    numCharsToDelete = queryTerm.replace(/\s/g, "\\ ").length;
   }
 
   if (item.type === "shortcut" && searchTerm.startsWith("?")) {
@@ -126,7 +126,8 @@ export const escapeInsertion = (
   }
 
   if (isFolder) {
-    return `'${str.slice(0, -1).replace(/'/g, "'\"'\"'")}'/`;
+    const folderName = str.endsWith("/") ? str.slice(0, -1) : str;
+    return `'${folderName.replace(/'/g, "'\"'\"'")}'/`;
   }
   return `'${str.replace(/'/g, "'\"'\"'")}'`;
 };

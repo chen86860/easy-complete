@@ -125,20 +125,20 @@ const processesZh: Process[] = [
 ];
 
 const NOTE_ZH: Record<string, string> = {
-  Ghostty: "安装时自动注册随附输入法",
-  Otty: "输入法光标跟踪;并且 Easy Complete 会保留 Otty 自己写在 rc 文件末尾的集成块",
-  Kitty: "安装时自动注册随附输入法",
-  WezTerm: "安装时自动注册随附输入法",
-  Alacritty: "安装时自动注册随附输入法",
-  Zed: "终端面板,通过随附输入法跟踪光标",
+  Ghostty: "安装时自动注册随附输入法；注册后用 ⌘Q 彻底退出并重开 Ghostty 生效",
+  Otty: "输入法光标跟踪；与 Otty 写在 rc 文件末尾的集成块和平共存，建议先启动 Easy Complete 再打开 Otty",
+  Kitty: "随附输入法跟踪。Kitty 所有窗口共享单个进程，重装输入法后需用 ⌘Q 完全退出再重启",
+  WezTerm: "同时识别 wezterm 与 wezterm-gui；远程 SSH 多路复用域需在远端安装 Shell 集成",
+  Alacritty: "随附输入法跟踪，支持在 tmux 窗格内工作；复用旧会话时新开一个 tmux 窗口即可加载",
+  Zed: "仅作用于内置终端面板，与 Zed 自身的编辑器补全和代码预测互不干扰",
   "JetBrains IDEs": "覆盖 JetBrains 全系 IDE 的内置终端",
   "ChatGPT (Codex)": "ChatGPT.app 里的 Codex 终端会话,通过 xterm.js 光标定位",
   Kiro: "基于 VS Code 的 IDE 的内置终端,通过 xterm.js 光标定位",
   Orca: "智能体开发环境里的终端面板,通过 xterm.js 光标定位",
   "Antigravity IDE": "基于 VS Code 的 IDE 的内置终端,通过 xterm.js 光标定位",
-  "VS Code": "内置终端,含 Cursor、Windsurf 与 Trae",
-  iTerm2: "重载 Shell 后开箱即用",
-  "Apple Terminal": "重载 Shell 后开箱即用",
+  "VS Code": "内置终端，含 Cursor、Windsurf 与 Trae；Easy Complete 未运行时自动退让，保留编辑器原生补全",
+  iTerm2: "走 macOS 辅助功能路径，无需输入法；可与 iTerm2 Shell Integration 及 tmux -CC 模式共存",
+  "Apple Terminal": "重载 Shell 后通过 macOS 辅助功能开箱即用",
 };
 
 const terminalSupportZh: TerminalSupport[] = terminalSupport.map((t) => ({
@@ -173,19 +173,14 @@ const docSectionsZh: DocSection[] = [
     links: [
       {
         href: "/zh/terminals/ghostty",
-        label: "Ghostty 自动补全",
+        label: "Ghostty 自动补全指南",
         description: "Ghostty 为什么需要输入法,以及建议偏移时如何重新注册",
       },
       {
-        href: "/terminals/otty",
-        label: "Otty 自动补全(英文)",
+        href: "/zh/troubleshooting",
+        label: "终端与输入法故障排查",
         description:
-          "输入法光标跟踪,以及 Easy Complete 如何与 Otty 自己的 Shell 集成共存",
-      },
-      {
-        href: "/terminals/iterm2",
-        label: "iTerm2 自动补全(英文)",
-        description: "走辅助功能路径——没有输入法需要注册",
+          "排查 Kitty、WezTerm、Alacritty、Zed、Otty、tmux 与 iTerm2 中的光标偏移或建议缺失",
       },
     ],
   },

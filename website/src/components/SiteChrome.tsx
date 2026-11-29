@@ -17,24 +17,30 @@ const FOOTER_LABELS: Record<
   {
     docs: string;
     install: string;
+    figAlternative: string;
     troubleshooting: string;
     privacy: string;
     moreTools: string;
+    switchLocale: string;
   }
 > = {
   en: {
     docs: "Docs",
     install: "Install",
+    figAlternative: "Fig alternative",
     troubleshooting: "Troubleshooting",
     privacy: "Privacy policy",
     moreTools: "More tools from EMMMM.DEV",
+    switchLocale: "中文",
   },
   "zh-CN": {
     docs: "文档",
     install: "安装",
+    figAlternative: "Fig 替代方案",
     troubleshooting: "故障排查",
     privacy: "隐私政策",
     moreTools: "EMMMM.DEV 工具集",
+    switchLocale: "English",
   },
 };
 
@@ -157,6 +163,39 @@ export function LocaleMenu({
         >
           {items.map((item) => {
             const checked = pref === item;
+            const itemClass = `flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-[#151c26] ${
+              checked ? "text-(--accent)" : "text-[#cdd6e0]"
+            }`;
+            const label = (
+              <>
+                <span className="w-3.5 shrink-0 font-mono text-xs">
+                  {checked ? "✓" : ""}
+                </span>
+                {MENU_LABELS[locale][item]}
+              </>
+            );
+
+            if (item !== "system" && hrefs[item]) {
+              return (
+                <a
+                  key={item}
+                  href={hrefs[item]}
+                  hrefLang={item === "zh-CN" ? "zh-Hans" : "en"}
+                  role="menuitemradio"
+                  aria-checked={checked}
+                  onClick={(event) => {
+                    window.localStorage.setItem(LOCALE_PREF_KEY, item);
+                    setPref(item);
+                    setOpen(false);
+                    if (item === locale) event.preventDefault();
+                  }}
+                  className={itemClass}
+                >
+                  {label}
+                </a>
+              );
+            }
+
             return (
               <button
                 key={item}
@@ -164,14 +203,9 @@ export function LocaleMenu({
                 role="menuitemradio"
                 aria-checked={checked}
                 onClick={() => choose(item)}
-                className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-[#151c26] ${
-                  checked ? "text-(--accent)" : "text-[#cdd6e0]"
-                }`}
+                className={itemClass}
               >
-                <span className="w-3.5 shrink-0 font-mono text-xs">
-                  {checked ? "✓" : ""}
-                </span>
-                {MENU_LABELS[locale][item]}
+                {label}
               </button>
             );
           })}
@@ -211,13 +245,18 @@ function navLinks(locale: Locale) {
 
 /** The mobile menu carries the nav plus the two guides people look for most. */
 function mobileMenuLinks(locale: Locale) {
+  const prefix = LOCALE_PREFIX[locale];
   const labels = FOOTER_LABELS[locale];
-  const [install, troubleshooting] = footerLinks(locale).slice(1, 3);
   return [
     ...navLinks(locale),
-    { href: install!.href, label: labels.install, key: "install" },
+    { href: `${prefix}/install`, label: labels.install, key: "install" },
     {
-      href: troubleshooting!.href,
+      href: `${prefix}/fig-alternative`,
+      label: labels.figAlternative,
+      key: "fig-alternative",
+    },
+    {
+      href: `${prefix}/troubleshooting`,
       label: labels.troubleshooting,
       key: "troubleshooting",
     },
@@ -229,18 +268,27 @@ interface FooterLink {
   label: string;
   /** Off-site, so it needs target/rel — see `PUBLISHER_SITE_URL`. */
   external?: boolean;
+  /** Cross-language link so crawlers can traverse between EN and ZH via HTML anchors. */
+  hrefLang?: string;
 }
 
-function footerLinks(locale: Locale): FooterLink[] {
+function footerLinks(locale: Locale, hrefs?: LocaleHrefs): FooterLink[] {
   const prefix = LOCALE_PREFIX[locale];
   const labels = FOOTER_LABELS[locale];
-  const troubleshootingPath =
-    locale === "zh-CN" ? "/zh/troubleshooting" : "/troubleshooting";
+  const otherLocale: Locale = locale === "zh-CN" ? "en" : "zh-CN";
+  const otherHref =
+    hrefs?.[otherLocale] ?? (otherLocale === "zh-CN" ? "/zh" : "/");
   return [
     { href: `${prefix}/docs`, label: labels.docs },
     { href: `${prefix}/install`, label: labels.install },
-    { href: troubleshootingPath, label: labels.troubleshooting },
+    { href: `${prefix}/fig-alternative`, label: labels.figAlternative },
+    { href: `${prefix}/troubleshooting`, label: labels.troubleshooting },
     { href: "/privacy-policy", label: labels.privacy },
+    {
+      href: otherHref,
+      label: labels.switchLocale,
+      hrefLang: otherLocale === "zh-CN" ? "zh-Hans" : "en",
+    },
     { href: PUBLISHER_SITE_URL, label: labels.moreTools, external: true },
   ];
 }
@@ -462,16 +510,19 @@ export function SiteHeader({
 export function SiteFooterLinks({
   className = "",
   locale = "en",
+  hrefs,
 }: {
   className?: string;
   locale?: Locale;
+  hrefs?: LocaleHrefs;
 }) {
   return (
     <span className={`flex flex-wrap items-center gap-4 ${className}`}>
-      {footerLinks(locale).map((link) => (
+      {footerLinks(locale, hrefs).map((link) => (
         <a
           key={link.href}
           href={link.href}
+          hrefLang={link.hrefLang}
           target={link.external ? "_blank" : undefined}
           rel={link.external ? "noopener" : undefined}
           className="transition-colors hover:text-[#e6edf3]"
@@ -483,7 +534,13 @@ export function SiteFooterLinks({
   );
 }
 
-export function SiteFooter({ locale = "en" }: { locale?: Locale } = {}) {
+export function SiteFooter({
+  locale = "en",
+  hrefs,
+}: {
+  locale?: Locale;
+  hrefs?: LocaleHrefs;
+} = {}) {
   return (
     <footer className="border-t border-[#161d25] px-7 py-8 text-[13px] text-[#65707d]">
       <div className="mx-auto flex max-w-295 flex-wrap items-center justify-between gap-4">
@@ -491,7 +548,7 @@ export function SiteFooter({ locale = "en" }: { locale?: Locale } = {}) {
           <img src={logoUrl} alt="" className="h-5 w-5 rounded-md" />
           {FOOTER_TAGLINE[locale]}
         </span>
-        <SiteFooterLinks locale={locale} />
+        <SiteFooterLinks locale={locale} hrefs={hrefs} />
       </div>
     </footer>
   );

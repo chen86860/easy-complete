@@ -70,7 +70,7 @@ pub fn parse_nustyle(nu_style: NuStyle) -> Style {
 pub fn color_from_hex(hex_color: &str) -> std::result::Result<Option<Color>, std::num::ParseIntError> {
     // right now we only allow hex colors with hashtag and 6 characters
     let trimmed = hex_color.trim_matches('#');
-    if trimmed.len() != 6 {
+    if trimmed.len() != 6 || !trimmed.is_ascii() {
         Ok(None)
     } else {
         // make a nu_ansi_term::Color::Rgb color by converting hex to decimal

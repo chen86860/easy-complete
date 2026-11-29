@@ -8,6 +8,7 @@
 - new: completions for `ghostty`, `ffprobe`, `diskutil`, `hdiutil`, `git lfs` and `sv` (the Svelte CLI). Themes, fonts, codecs, disks and attached images come from your Mac, and the commands that erase or overwrite disks are marked as dangerous (#337–#342, thanks @kitschpatrol)
 - change: `atuin` completions match atuin 18.25, adding `threads`, `mcp`, `config`, `daemon`, `scripts`, `doctor` and the other commands added since the spec was written, and dropping `server` and `uuid`
 - change: `gh`, `mise` and `uv` completions catch up with gh 2.105, mise 2026.11 and uv 0.13, adding the commands and options their specs were missing, such as `gh release create`, `gh discussion`, `mise dotfiles`, `mise bootstrap`, `uv auth` and `uv format`
+- fix: prevent `ecterm` crashes on invalid UTF-8 pastes, deadlocks on dense OSC 697 bursts, input wedges on high bytes, and wrong backspace counts for CJK/emoji text; fix non-ASCII hex/help-parser panics, unwritable-path loop in `FileIntegration`, atomic shell rc writes, local command timeouts, shell init escaping, and dashboard deep links when the window is closed
 
 ## v2.9.0 - 2026-11-23
 

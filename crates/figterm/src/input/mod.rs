@@ -1161,7 +1161,7 @@ impl InputParser {
 
     /// This is a horrible function to pull off the first unicode character
     /// from the sequence of bytes and return it and the remaining slice.
-    fn decode_one_char(bytes: &[u8]) -> Option<(char, usize)> {
+    fn decode_one_char(bytes: &[u8]) -> Result<(char, usize), Option<usize>> {
         // This has the potential to be an ugly hotspot since the complexity
         // is a function of the length of the entire buffer rather than the length
         // of the first char component.  A simple mitigation might be to slice off
@@ -1171,16 +1171,18 @@ impl InputParser {
         match std::str::from_utf8(bytes) {
             Ok(s) => {
                 let (c, len) = Self::first_char_and_len(s);
-                Some((c, len))
+                Ok((c, len))
             },
             Err(err) => {
                 let (valid, _after_valid) = bytes.split_at(err.valid_up_to());
                 if !valid.is_empty() {
                     let s = unsafe { std::str::from_utf8_unchecked(valid) };
                     let (c, len) = Self::first_char_and_len(s);
-                    Some((c, len))
+                    Ok((c, len))
                 } else {
-                    None
+                    // `None` means an incomplete UTF-8 prefix waiting on more bytes;
+                    // `Some(n)` means `n` definitely-invalid bytes that must be consumed.
+                    Err(err.error_len())
                 }
             },
         }
@@ -1256,7 +1258,7 @@ impl InputParser {
                     let end_paste = PASTE_END.as_bytes();
                     if let Some(idx) = self.buf.find_subsequence(offset, end_paste) {
                         let pasted = String::from_utf8_lossy(&self.buf.as_slice()[0..idx]).to_string();
-                        self.advance_buf(pasted.len() + end_paste.len());
+                        self.advance_buf(idx + end_paste.len());
                         let raw = self.raw_byte_stack.split();
                         callback(Some(raw.freeze()), InputEvent::Paste(pasted));
                         self.state = InputState::Normal;
@@ -1345,19 +1347,34 @@ impl InputParser {
                         },
                         (Found::None, _) | (Found::NeedData, false) => {
                             // No pre-defined key, so pull out a unicode character
-                            if let Some((c, len)) = Self::decode_one_char(self.buf.as_slice()) {
-                                self.advance_buf(len);
-                                self.dispatch_callback(
-                                    &mut callback,
-                                    InputEvent::Key(KeyEvent {
-                                        key: KeyCode::Char(c),
-                                        modifiers: Modifiers::NONE,
-                                    }),
-                                );
-                            } else {
-                                // We need more data to recognize the input, so
-                                // yield the remainder of the slice
-                                return;
+                            match Self::decode_one_char(self.buf.as_slice()) {
+                                Ok((c, len)) => {
+                                    self.advance_buf(len);
+                                    self.dispatch_callback(
+                                        &mut callback,
+                                        InputEvent::Key(KeyEvent {
+                                            key: KeyCode::Char(c),
+                                            modifiers: Modifiers::NONE,
+                                        }),
+                                    );
+                                },
+                                Err(Some(invalid_len)) => {
+                                    // Consume invalid UTF-8 bytes so the buffer cannot wedge forever,
+                                    // while preserving the raw bytes forwarded to the PTY.
+                                    self.advance_buf(invalid_len);
+                                    self.dispatch_callback(
+                                        &mut callback,
+                                        InputEvent::Key(KeyEvent {
+                                            key: KeyCode::Char(char::REPLACEMENT_CHARACTER),
+                                            modifiers: Modifiers::NONE,
+                                        }),
+                                    );
+                                },
+                                Err(None) => {
+                                    // We need more data to recognize an incomplete UTF-8 sequence, so
+                                    // yield the remainder of the slice.
+                                    return;
+                                },
                             }
                         },
                     }
@@ -1756,5 +1773,42 @@ mod test {
         );
 
         // <esc> <char> -> Alt-keypress or keycode sequence
+    }
+
+    #[test]
+    fn invalid_utf8_in_bracketed_paste_does_not_panic() {
+        let mut p = InputParser::new();
+        let mut payload = b"\x1b[200~hello\xff\xfe".to_vec();
+        payload.extend_from_slice(b"\x1b[201~a");
+        let events = p.parse_as_vec(&payload);
+        assert_eq!(
+            events,
+            vec![
+                InputEvent::Paste("hello\u{fffd}\u{fffd}".into()),
+                InputEvent::Key(KeyEvent {
+                    key: KeyCode::Char('a'),
+                    modifiers: Modifiers::NONE,
+                }),
+            ]
+        );
+    }
+
+    #[test]
+    fn invalid_high_utf8_byte_does_not_wedge_subsequent_keys() {
+        let mut p = InputParser::new();
+        let events = p.parse_as_vec(b"\xffa");
+        assert_eq!(
+            events,
+            vec![
+                InputEvent::Key(KeyEvent {
+                    key: KeyCode::Char(char::REPLACEMENT_CHARACTER),
+                    modifiers: Modifiers::NONE,
+                }),
+                InputEvent::Key(KeyEvent {
+                    key: KeyCode::Char('a'),
+                    modifiers: Modifiers::NONE,
+                }),
+            ]
+        );
     }
 }

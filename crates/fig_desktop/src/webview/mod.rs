@@ -1170,6 +1170,7 @@ impl WebviewManager {
                         if url.scheme() == URL_SCHEMA {
                             match url.host_str() {
                                 Some("dashboard") => {
+                                    events.push(WindowEvent::Show);
                                     events.push(WindowEvent::NavigateRelative {
                                         path: url.path().to_owned().into(),
                                     });

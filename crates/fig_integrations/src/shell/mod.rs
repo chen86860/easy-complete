@@ -1,5 +1,5 @@
-use std::fs::File;
 use std::io::{ErrorKind, Write};
+use std::path::Path;
 use std::path::PathBuf;
 
 use async_trait::async_trait;
@@ -494,11 +494,58 @@ impl DotfileShellIntegration {
         }
 
         if contents.ne(&original_contents) {
-            let mut file = File::create(&dotfile).with_path(self.path())?;
-            file.write_all(contents.as_bytes())?;
+            write_file_atomically(&dotfile, contents.as_bytes()).with_path(self.path())?;
         }
         Ok(())
     }
+}
+
+/// Writes `contents` atomically via a same-directory temp file + rename.
+/// Follows an existing symlink so dotfiles managers (stow/chezmoi/etc.) keep their links intact.
+fn write_file_atomically(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    let target = match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()),
+        _ => path.to_path_buf(),
+    };
+    let existing_perms = std::fs::metadata(&target).ok().map(|m| m.permissions());
+    let parent = target.parent().unwrap_or_else(|| Path::new("."));
+    let file_name = target.file_name().and_then(|n| n.to_str()).unwrap_or("dotfile");
+    let pid = std::process::id();
+
+    let (temp_path, mut temp_file) = loop {
+        let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let candidate = parent.join(format!(".{file_name}.ec-tmp-{pid}-{seq}"));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(file) => break (candidate, file),
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {},
+            Err(err) => return Err(err),
+        }
+    };
+
+    let write_result = (|| -> std::io::Result<()> {
+        temp_file.write_all(contents)?;
+        temp_file.sync_data()?;
+        if let Some(perms) = existing_perms {
+            temp_file.set_permissions(perms)?;
+        }
+        drop(temp_file);
+        std::fs::rename(&temp_path, &target)?;
+        Ok(())
+    })();
+
+    if write_result.is_err() {
+        let _ = std::fs::remove_file(&temp_path);
+    }
+
+    write_result
 }
 
 #[async_trait]
@@ -524,7 +571,8 @@ impl Integration for DotfileShellIntegration {
     async fn uninstall(&self) -> Result<()> {
         let dotfile = self.dotfile_path();
         if dotfile.exists() {
-            let mut contents = std::fs::read_to_string(&dotfile)?;
+            let original = std::fs::read_to_string(&dotfile)?;
+            let mut contents = original.clone();
 
             contents = Regex::new(r"(?mi)^#.*Please make sure this block is at the .* of this file.*$\n?")?
                 .replace_all(&contents, "")
@@ -538,10 +586,11 @@ impl Integration for DotfileShellIntegration {
                 contents = self.remove_from_text(&contents, When::Post)?;
             }
 
-            contents = contents.trim_end().to_string();
-            contents.push('\n');
-
-            std::fs::write(&dotfile, contents.as_bytes()).with_path(self.path())?;
+            if contents != original {
+                contents = contents.trim_end().to_string();
+                contents.push('\n');
+                write_file_atomically(&dotfile, contents.as_bytes()).with_path(self.path())?;
+            }
         }
 
         if self.pre {

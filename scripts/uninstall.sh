@@ -15,9 +15,12 @@ PLIST_PATH="${LAUNCH_AGENTS}/${BUNDLE_ID}.plist"
 INPUT_METHODS_DIR="${HOME}/Library/Input Methods"
 IME_SYMLINK="${INPUT_METHODS_DIR}/EasyCompleteInputMethod.app"
 APP_SUPPORT="${HOME}/Library/Application Support/${APP_NAME}"
-# Logs live in the per-user temp dir (fig_util::directories::logs_dir). getconf, not $TMPDIR,
-# so an unset TMPDIR can never turn this into a relative path.
-LOGS_DIR="$(getconf DARWIN_USER_TEMP_DIR)eclog"
+# Logs and runtime sockets live in the per-user temp dir (fig_util::directories::{logs_dir,runtime_dir}).
+# Use getconf rather than $TMPDIR so an unset or empty TMPDIR can never turn these into relative paths.
+USER_TEMP_DIR="$(getconf DARWIN_USER_TEMP_DIR)"
+USER_TEMP_DIR="${USER_TEMP_DIR%/}/"
+LOGS_DIR="${USER_TEMP_DIR}eclog"
+RUN_DIR="${USER_TEMP_DIR}ecrun"
 # Identifiers the app and its WebViews store data under: the bundle id and the executable name
 # (used by WebKit and tao), for this release and for those before the rename.
 APP_IDS=("$BUNDLE_ID" "$APP_NAME" "dev.emmmm.autocomplete-v5" "autocomplete-v5")
@@ -69,7 +72,8 @@ if [[ -x "${APP_BUNDLE}/Contents/MacOS/${APP_NAME}" ]]; then
 fi
 pkill -x "${APP_NAME}"       2>/dev/null || true
 pkill -f "fig_input_method"  2>/dev/null || true
-pkill -f "ecterm"          2>/dev/null || true
+# Do not kill `ecterm`: this script often runs inside an ecterm PTY session, so
+# killing it would terminate the current terminal mid-uninstall (matching fig_install).
 sleep 0.5
 
 # ── 3. Remove Easy Complete login item and LaunchAgent ───────────────────────
@@ -141,15 +145,27 @@ strip_shell_integration_fallback() {
   local rc_file="$1"
   [[ -f "$rc_file" ]] || return 0
 
-  local tmp
-  tmp="$(mktemp)"
   # Only remove lines that are specifically part of the Easy Complete integration block:
   #   - The block comment headers
   #   - The source lines referencing our shell data directory
-  grep -Ev \
-    'Easy Complete (pre|post) block|easy-complete/shell/(zshrc|zprofile|bashrc|bash_profile)\.(pre|post)\.(zsh|bash)' \
-    "$rc_file" > "$tmp" || true
-  mv "$tmp" "$rc_file"
+  local pattern='Easy Complete (pre|post) block|easy-complete/shell/(zshrc|zprofile|bashrc|bash_profile)\.(pre|post)\.(zsh|bash)'
+  # Skip untouched files so we do not rewrite unrelated rc files or disturb permissions.
+  grep -Eq "$pattern" "$rc_file" || return 0
+
+  local tmp status=0
+  tmp="$(mktemp)"
+  grep -Ev "$pattern" "$rc_file" > "$tmp" || status=$?
+  if [[ $status -gt 1 ]]; then
+    rm -f "$tmp"
+    return "$status"
+  fi
+  # Write in-place rather than `mv` so dotfiles symlinks (stow/chezmoi/etc.)
+  # and original file permissions are preserved.
+  if ! cat "$tmp" > "$rc_file"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  rm -f "$tmp"
 }
 
 strip_shell_integration_fallback "${HOME}/.zshrc"
@@ -167,7 +183,10 @@ rm -rf "$APP_SUPPORT"
 [[ "$LOGS_DIR" == /*/eclog ]] && rm -rf "$LOGS_DIR"
 
 # IPC sockets / temp dirs
-rm -rf "${TMPDIR}ecrun"  2>/dev/null || true
+[[ "$RUN_DIR" == /*/ecrun ]] && rm -rf "$RUN_DIR" 2>/dev/null || true
+if [[ -n "${TMPDIR:-}" && "${TMPDIR}" == /* ]]; then
+  rm -rf "${TMPDIR%/}/ecrun" 2>/dev/null || true
+fi
 rm -rf "/tmp/ecrun"      2>/dev/null || true
 
 rm -rf "${HOME}/.local/share/${APP_NAME}"

@@ -113,6 +113,19 @@ const postProcessBranches =
       });
   };
 
+const getRemoteHostname = (url: string): string => {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    // SCP-like git remote: [user@]host:path
+    const match = url.match(/^(?:[^@]+@)?([^:/]+):/);
+    return match ? match[1].toLowerCase() : "";
+  }
+};
+
+const matchesHost = (host: string, domain: string): boolean =>
+  host === domain || host.endsWith(`.${domain}`);
+
 export const gitGenerators: Record<string, Fig.Generator> = {
   // Commit history
   commits: {
@@ -306,17 +319,13 @@ export const gitGenerators: Record<string, Fig.Generator> = {
         }, {});
 
       return Object.keys(remoteURLs).map((remote) => {
-        const url = remoteURLs[remote];
+        const host = getRemoteHostname(remoteURLs[remote] ?? "");
         let icon = "box";
-        if (url.includes("github.com")) {
+        if (matchesHost(host, "github.com")) {
           icon = "github";
-        }
-
-        if (url.includes("gitlab.com")) {
+        } else if (matchesHost(host, "gitlab.com")) {
           icon = "gitlab";
-        }
-
-        if (url.includes("heroku.com")) {
+        } else if (matchesHost(host, "heroku.com")) {
           icon = "heroku";
         }
         return {

@@ -14,16 +14,52 @@ impl std::fmt::Display for OctalU32 {
     }
 }
 
+/// Restricts a newly bound Unix socket file to `0o600` (owner read/write only).
+pub fn set_socket_permissions(socket_path: impl AsRef<Path>) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::fs::Permissions;
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(socket_path.as_ref(), Permissions::from_mode(0o600))?;
+    }
+    Ok(())
+}
+
+/// Returns true only when the connected Unix socket peer belongs to the current effective UID.
+pub fn is_same_user_peer(stream: &UnixStream) -> bool {
+    #[cfg(unix)]
+    {
+        let current_uid = nix::unistd::geteuid().as_raw();
+        match stream.peer_cred() {
+            Ok(cred) => cred.uid() == current_uid,
+            Err(err) => {
+                warn!(%err, "Failed to inspect Unix socket peer credentials");
+                false
+            },
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = stream;
+        false
+    }
+}
+
 pub async fn validate_socket(socket: impl AsRef<Path>) -> Result<(), ConnectError> {
     cfg_if::cfg_if! {
             if #[cfg(unix)] {
-            use std::os::unix::fs::PermissionsExt;
+            use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
             let socket = socket.as_ref();
+            let current_uid = nix::unistd::geteuid().as_raw();
 
             match tokio::fs::metadata(socket).await {
                 Ok(metadata) => {
                     let mode = metadata.permissions().mode();
+                    if metadata.uid() != current_uid {
+                        error!(?socket, owner_uid = metadata.uid(), current_uid, "Socket is owned by another user");
+                        return Err(ConnectError::IncorrectSocketPermissions);
+                    }
                     if validate_mode_bits(mode, 0o600) {
                         debug!(?socket, mode =% OctalU32(mode), "Socket permissions are 0o600");
                         return Ok(());
@@ -38,6 +74,10 @@ pub async fn validate_socket(socket: impl AsRef<Path>) -> Result<(), ConnectErro
             if let Some(parent_path) = socket.parent() {
                 let metadata = tokio::fs::metadata(parent_path).await?;
                 let mode = metadata.permissions().mode();
+                if metadata.uid() != current_uid {
+                    error!(?socket, owner_uid = metadata.uid(), current_uid, "Socket folder is owned by another user");
+                    return Err(ConnectError::IncorrectSocketPermissions);
+                }
                 if validate_mode_bits(mode, 0o700) {
                     debug!(?socket, mode =% OctalU32(mode), "Socket folder permissions are 0o700");
                     return Ok(());

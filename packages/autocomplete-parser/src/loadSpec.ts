@@ -107,6 +107,17 @@ type ResolvedSpecLocation =
   | { type: "public"; name: string }
   | { type: "private"; namespace: string; name: string };
 
+const hasPathTraversal = (value: string): boolean =>
+  value === "." ||
+  value === ".." ||
+  value.split(/[\\/]/).some((segment) => segment === "..");
+
+const isSafeSpecBasename = (basename: string): boolean =>
+  basename.length > 0 &&
+  !hasPathTraversal(basename) &&
+  !basename.includes("/") &&
+  !basename.includes("\\");
+
 export const importSpecFromLocation = async (
   specLocation: SpecLocation,
   localLogger: Logger = logger,
@@ -149,15 +160,20 @@ export const importSpecFromLocation = async (
   }
 
   if (!specFile && specLocation.type === SpecLocationSource.LOCAL) {
-    // If we couldn't successfully load a dev spec try loading from specPath.
+    // Only allow local specs from the user's own ~/.fig/autocomplete/build/
+    // directory by default. Never auto-execute untrusted .fig/autocomplete/build/
+    // scripts from arbitrary working directories unless developer mode is active.
     const { name, path } = specLocation;
     const [dirname, basename] = splitPath(`${path || "~/"}${name}`);
+    const isHomeSpec = dirname === "~/" && isSafeSpecBasename(basename);
 
-    specFile = await importSpecFromFile(
-      basename,
-      `${dirname}.fig/autocomplete/build/`,
-      localLogger,
-    );
+    if (isHomeSpec || (isInDevMode() && isSafeSpecBasename(basename))) {
+      specFile = await importSpecFromFile(
+        basename,
+        `${dirname}.fig/autocomplete/build/`,
+        localLogger,
+      );
+    }
   } else if (!specFile) {
     const { name, diffVersionedFile: versionFileName } = specLocation;
 
@@ -174,7 +190,11 @@ export const importSpecFromLocation = async (
         localLogger.error("Unable to load bundled spec", err);
         throw err;
       }
-    } else {
+    } else if (
+      !hasPathTraversal(name) &&
+      !name.startsWith("/") &&
+      !name.startsWith("\\")
+    ) {
       try {
         specFile = await importSpecFromFile(
           name,

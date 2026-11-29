@@ -26,14 +26,24 @@ export type SpecFileImport =
 
 const stringImportCache = new Map<string, unknown>();
 
-export const importString = async (str: string) => {
+export const importString = async <T = SpecFileImport>(
+  str: string,
+): Promise<T> => {
   if (stringImportCache.has(str)) {
-    return stringImportCache.get(str);
+    return stringImportCache.get(str) as T;
   }
-  const result = await import(
-    /* @vite-ignore */
-    URL.createObjectURL(new Blob([str], { type: "text/javascript" }))
+  const blobUrl = URL.createObjectURL(
+    new Blob([str], { type: "text/javascript" }),
   );
+  let result: T;
+  try {
+    result = (await import(
+      /* @vite-ignore */
+      blobUrl
+    )) as T;
+  } finally {
+    URL.revokeObjectURL(blobUrl);
+  }
 
   stringImportCache.set(str, result);
   return result;

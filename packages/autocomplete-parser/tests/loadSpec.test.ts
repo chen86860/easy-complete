@@ -184,6 +184,69 @@ describe("loadFigSubcommand", () => {
 
     expect(loadHelpers.isDiffVersionedSpec).toHaveBeenCalledTimes(4);
   });
+
+  it("refuses untrusted project-local specs outside dev mode", async () => {
+    (importSpecFromFile as Mock).mockClear();
+
+    await expect(
+      loadFigSubcommand({
+        name: "_shortcuts",
+        type: SpecLocationSource.LOCAL,
+        path: "/tmp/untrusted-repo/",
+      }),
+    ).rejects.toThrow("No spec found");
+
+    await expect(
+      loadFigSubcommand({
+        name: "script",
+        type: SpecLocationSource.LOCAL,
+        path: "/Users/alice/cloned-repo/",
+      }),
+    ).rejects.toThrow("No spec found");
+
+    expect(importSpecFromFile).not.toHaveBeenCalled();
+  });
+
+  it("refuses path traversal in local and home-fallback spec names", async () => {
+    (importSpecFromFile as Mock).mockClear();
+
+    await expect(
+      loadFigSubcommand({
+        name: "evil",
+        type: SpecLocationSource.LOCAL,
+        path: "~/../untrusted/",
+      }),
+    ).rejects.toThrow("No spec found");
+
+    await expect(
+      loadFigSubcommand({
+        name: "../evil",
+        type: SpecLocationSource.LOCAL,
+        path: "~/",
+      }),
+    ).rejects.toThrow("No spec found");
+
+    expect(importSpecFromFile).not.toHaveBeenCalled();
+  });
+
+  it("still allows project-local specs when dev mode is enabled", async () => {
+    (importSpecFromFile as Mock).mockClear();
+    updateSettings({
+      [SETTINGS.DEV_MODE]: true,
+    });
+
+    await loadFigSubcommand({
+      name: "_shortcuts",
+      type: SpecLocationSource.LOCAL,
+      path: "/tmp/local-project/",
+    });
+
+    expect(importSpecFromFile).toHaveBeenLastCalledWith(
+      "_shortcuts",
+      "/tmp/local-project/.fig/autocomplete/build/",
+      logger,
+    );
+  });
 });
 
 describe("loadSubcommandCached", () => {

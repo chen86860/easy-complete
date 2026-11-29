@@ -130,13 +130,9 @@ if [ -n "${SPARKLE_PUBLIC_ED_KEY:-}" ]; then
 PLIST
 fi
 
-# InstallerLauncher XPC service requires Developer ID signing (a real TeamIdentifier).
-# Ad-hoc builds must disable it or Sparkle reports "connecting to the installer" errors.
-SPARKLE_INSTALLER_LAUNCHER="<false/>"
-if [ -n "${SIGNING_IDENTITY:-}" ]; then
-  SPARKLE_INSTALLER_LAUNCHER="<true/>"
-fi
-
+# Sparkle 2's InstallerLauncher XPC service is only for sandboxed apps
+# (com.apple.security.app-sandbox is false in crates/fig_desktop/entitlements.plist).
+# Official Sparkle 2 guidance requires leaving it disabled for non-sandboxed apps.
 read -r -d '' SPARKLE_PLIST_ENTRIES <<PLIST || true
     <key>SUFeedURL</key>
     <string>${SPARKLE_APPCAST_URL}</string>
@@ -149,7 +145,7 @@ read -r -d '' SPARKLE_PLIST_ENTRIES <<PLIST || true
     <key>SUAllowsAutomaticUpdates</key>
     <false/>
 ${SPARKLE_PUBLIC_KEY_ENTRY}    <key>SUEnableInstallerLauncherService</key>
-    ${SPARKLE_INSTALLER_LAUNCHER}
+    <false/>
 PLIST
 
 cp "${TARGET_DIR}/${APP_NAME}" "$MACOS_DIR/"

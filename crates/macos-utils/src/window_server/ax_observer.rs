@@ -7,17 +7,20 @@ use accessibility_sys::{
     AXError, AXObserverAddNotification, AXObserverCallback, AXObserverCreate, AXObserverGetRunLoopSource,
     AXObserverRef, AXUIElement, kAXErrorSuccess, pid_t,
 };
-use core_foundation::base::{CFRelease, TCFType};
-use core_foundation::runloop::{CFRunLoopAddSource, CFRunLoopGetCurrent, CFRunLoopRemoveSource, kCFRunLoopDefaultMode};
+use core_foundation::base::{CFRelease, CFRetain, TCFType};
+use core_foundation::runloop::{
+    CFRunLoopAddSource, CFRunLoopGetCurrent, CFRunLoopRef, CFRunLoopRemoveSource, kCFRunLoopDefaultMode,
+};
 use core_foundation::string::{CFString, CFStringRef};
 
 pub struct AXObserver<T> {
     inner: AXObserverRef,
+    run_loop: CFRunLoopRef,
     ax_ref: AXUIElement,
     callback_data: Pin<Box<T>>,
 }
 
-// SAFETY: Pointers AXObserverRef, AXUIElementRef is send + sync safe
+// SAFETY: Pointers AXObserverRef, CFRunLoopRef, AXUIElementRef are thread-safe CF references.
 unsafe impl<T> Send for AXObserver<T> {}
 unsafe impl<T> Sync for AXObserver<T> {}
 
@@ -30,14 +33,13 @@ impl<T> AXObserver<T> {
     ) -> Result<Self, AXError> {
         let observer = ax_call(|x: *mut AXObserverRef| AXObserverCreate(pid, callback, x))?;
 
-        CFRunLoopAddSource(
-            CFRunLoopGetCurrent(),
-            AXObserverGetRunLoopSource(observer),
-            kCFRunLoopDefaultMode,
-        );
+        let run_loop = CFRunLoopGetCurrent();
+        CFRetain(run_loop.cast());
+        CFRunLoopAddSource(run_loop, AXObserverGetRunLoopSource(observer), kCFRunLoopDefaultMode);
 
         Ok(Self {
             inner: observer,
+            run_loop,
             ax_ref,
             callback_data: Box::pin(data),
         })
@@ -65,10 +67,11 @@ impl<T> Drop for AXObserver<T> {
     fn drop(&mut self) {
         unsafe {
             CFRunLoopRemoveSource(
-                CFRunLoopGetCurrent(),
+                self.run_loop,
                 AXObserverGetRunLoopSource(self.inner),
                 kCFRunLoopDefaultMode,
             );
+            CFRelease(self.run_loop.cast());
             CFRelease(self.inner.cast());
         }
     }

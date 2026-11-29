@@ -261,7 +261,7 @@ impl InputMethod {
     }
 
     pub fn list_input_sources_for_bundle_id(bundle_id: &str) -> Option<Vec<TISInputSource>> {
-        let key: CFString = unsafe { CFString::wrap_under_create_rule(kTISPropertyBundleID) };
+        let key: CFString = unsafe { CFString::wrap_under_get_rule(kTISPropertyBundleID) };
         let value = CFString::from(bundle_id);
         let properties = CFDictionary::from_CFType_pairs(&[(key.as_CFType(), value.as_CFType())]);
 
@@ -811,7 +811,7 @@ mod tests {
         "/Applications/Easy Complete.app/Contents/Helpers/EasyCompleteInputMethod.app";
 
     fn input_method() -> TISInputSource {
-        let key: CFString = unsafe { CFString::wrap_under_create_rule(kTISPropertyBundleID) };
+        let key: CFString = unsafe { CFString::wrap_under_get_rule(kTISPropertyBundleID) };
         let value = CFString::from_static_string(TEST_INPUT_METHOD_BUNDLE_ID);
         let properties = CFDictionary::from_CFType_pairs(&[(key.as_CFType(), value.as_CFType())]);
         let sources = InputMethod::list_all_input_sources(Some(&properties), true).unwrap_or_default();

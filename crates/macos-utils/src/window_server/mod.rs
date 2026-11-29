@@ -23,7 +23,7 @@ use dashmap::DashMap;
 use flume::Sender;
 use objc2::rc::{Allocated, Retained};
 use objc2::runtime::AnyObject;
-use objc2::{AnyThread, DefinedClass, Message, define_class, msg_send, sel};
+use objc2::{AnyThread, ClassType, DefinedClass, Message, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSApplicationActivationPolicy, NSRunningApplication, NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification,
     NSWorkspaceDidActivateApplicationNotification, NSWorkspaceDidLaunchApplicationNotification,
@@ -234,6 +234,8 @@ impl Drop for WindowServer {
     fn drop(&mut self) {
         let center = NotificationCenter::workspace_center();
         unsafe {
+            // Cancel any pending delayed `retryRegistration:` selector before `_inner` is freed.
+            let _: () = msg_send![NSObject::class(), cancelPreviousPerformRequestsWithTarget: &*self.observer];
             center.remove_observer(&self.observer);
         }
     }

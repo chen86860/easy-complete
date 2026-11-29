@@ -748,8 +748,8 @@ impl PlatformStateImpl {
     }
 
     pub(super) async fn icon_lookup(asset: &AssetSpecifier<'_>) -> Option<ProcessedAsset> {
-        let data = match asset {
-            AssetSpecifier::Named(name) => unsafe { macos_utils::image::png_for_name(name)? },
+        let data = objc2::rc::autoreleasepool(|_| match asset {
+            AssetSpecifier::Named(name) => unsafe { macos_utils::image::png_for_name(name) },
             AssetSpecifier::PathBased(path) => (unsafe { macos_utils::image::png_for_path(path) })
                 .or_else(|| {
                     if path.to_str()?.ends_with('/') {
@@ -767,8 +767,8 @@ impl PlatformStateImpl {
                         None
                     }
                 })
-                .or_else(|| unsafe { macos_utils::image::png_for_name("file") })?,
-        };
+                .or_else(|| unsafe { macos_utils::image::png_for_name("file") }),
+        })?;
 
         Some((Arc::new(data.into()), AssetKind::Png))
     }

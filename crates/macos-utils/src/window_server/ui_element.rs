@@ -266,19 +266,20 @@ impl UIElement {
     pub fn window_info(&self, all_windows: bool) -> Option<CGWindowInfo> {
         unsafe {
             let window_id = self.get_window_id().ok()?;
-            let windows = if all_windows {
-                CFArray::<CFDictionary>::wrap_under_create_rule(display::CGWindowListCopyWindowInfo(
-                    kCGWindowListOptionAll,
-                    kCGNullWindowID,
-                ))
+            let raw_windows = if all_windows {
+                display::CGWindowListCopyWindowInfo(kCGWindowListOptionAll, kCGNullWindowID)
             } else {
-                CFArray::<CFDictionary>::wrap_under_create_rule(display::CGWindowListCopyWindowInfo(
+                display::CGWindowListCopyWindowInfo(
                     kCGWindowListOptionOnScreenOnly
                         | kCGWindowListExcludeDesktopElements
                         | kCGWindowListOptionIncludingWindow,
                     window_id,
-                ))
+                )
             };
+            if raw_windows.is_null() {
+                return None;
+            }
+            let windows = CFArray::<CFDictionary>::wrap_under_create_rule(raw_windows);
 
             let window = windows.iter().find(|window| {
                 get_num(window, kCGWindowNumber)

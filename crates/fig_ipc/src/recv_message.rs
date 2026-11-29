@@ -2,8 +2,8 @@ use std::io;
 
 use async_trait::async_trait;
 use bytes::Buf;
+use fig_proto::FigMessage;
 use fig_proto::prost::Message;
-use fig_proto::{FigMessage, ReflectMessage};
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 use crate::BufferedReader;
@@ -13,7 +13,7 @@ use crate::error::RecvError;
 pub trait RecvMessage {
     async fn recv_message<R>(&mut self) -> Result<Option<R>, RecvError>
     where
-        R: Message + ReflectMessage + Default;
+        R: Message + Default;
 }
 
 #[async_trait]
@@ -23,7 +23,7 @@ where
 {
     async fn recv_message<M>(&mut self) -> Result<Option<M>, RecvError>
     where
-        M: Message + ReflectMessage + Default,
+        M: Message + Default,
     {
         loop {
             // Try to parse the message until the buffer is a valid message

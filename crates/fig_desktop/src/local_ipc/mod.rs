@@ -217,7 +217,6 @@ async fn handle_local_ipc<Ctx>(
                 }
             },
             Some(LocalMessageType::Hook(hook)) => {
-                use fig_proto::ReflectMessage;
                 use fig_proto::local::hook::Hook::{
                     Callback, CaretPosition, ClearAutocompleteCache, EditBuffer, Event, FileChanged, FocusChange,
                     FocusedWindowData, Hide, Init, IntegrationReady, InterceptedKey, KeyboardFocusChanged, PostExec,
@@ -235,10 +234,10 @@ async fn handle_local_ipc<Ctx>(
                     Some(Event(event)) => hooks::event(event, &proxy).await,
                     Some(ClearAutocompleteCache(event)) => hooks::clear_autocomplete_cache(event, &proxy).await,
                     Some(
-                        Init(_) | PostExec(_) | TmuxPaneChanged(_) | Callback(_) | IntegrationReady(_) | Hide(_)
-                        | PreExec(_) | InterceptedKey(_) | EditBuffer(_) | Prompt(_),
+                        legacy @ (Init(_) | PostExec(_) | TmuxPaneChanged(_) | Callback(_) | IntegrationReady(_)
+                        | Hide(_) | PreExec(_) | InterceptedKey(_) | EditBuffer(_) | Prompt(_)),
                     ) => {
-                        warn!("received legacy hook `{}`", hook.descriptor().name());
+                        warn!("received legacy hook `{legacy:?}`");
                         Ok(())
                     },
                     None => {

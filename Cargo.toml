@@ -88,15 +88,11 @@ regex = "1.7.0"
 reqwest = { version = "0.12.14", default-features = false, features = [
     # defaults except tls
     "http2",
-    "charset",
     # tls backend
     "rustls-tls",
     "rustls-tls-native-roots",
     # other features
-    "gzip",
     "json",
-    "socks",
-    "cookies",
 ] }
 rusqlite = { version = "0.41.1", features = ["bundled", "serde_json", "fallible_uint"] }
 shellexpand = "3.0.0"
@@ -117,7 +113,19 @@ time = { version = "0.3.39", features = [
     "macros",
     "serde",
 ] }
-tokio = { version = "1.47.1", features = ["full"] }
+tokio = { version = "1.47.1", features = [
+    "fs",
+    "io-std",
+    "io-util",
+    "macros",
+    "net",
+    "process",
+    "rt",
+    "rt-multi-thread",
+    "signal",
+    "sync",
+    "time",
+] }
 tokio-util = { version = "0.7.16", features = ["codec", "compat"] }
 toml = "1.1.0"
 tracing = { version = "0.1.40", features = ["log"] }

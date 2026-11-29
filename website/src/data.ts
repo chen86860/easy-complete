@@ -17,7 +17,7 @@ const featureData: Omit<Feature, "glyph">[] = [
   },
   {
     title: "Hundreds of CLIs",
-    desc: "Bundled specs for git, npm, docker, cargo, aws, kubectl and many more popular tools.",
+    desc: "Bundled specs for git, npm, docker, cargo, gh, kubectl and many more popular tools.",
   },
   {
     title: "Native overlay",
@@ -127,16 +127,19 @@ export interface TerminalSupport {
   name: string;
   integration: TerminalIntegration;
   note: string;
-  /** Added in v2.1.0 — surfaced with a "New" marker. */
+  /** Added in the latest stable release — surfaced with a "New" marker. */
   isNew?: boolean;
   /** Slug of the dedicated guide under `/terminals/`, when one exists. */
   slug?: string;
+  /** The guide also exists under `/zh/terminals/`. */
+  zhGuide?: boolean;
 }
 
 export const terminalSupport: TerminalSupport[] = [
   {
     name: "Ghostty",
     slug: "ghostty",
+    zhGuide: true,
     integration: "input-method",
     note: "Bundled input method registered at install.",
   },
@@ -171,6 +174,11 @@ export const terminalSupport: TerminalSupport[] = [
     note: "Terminal panel, via the bundled input method.",
   },
   {
+    name: "Herdr",
+    integration: "input-method",
+    note: "GPUI client for the herdr agent multiplexer, via the bundled input method.",
+  },
+  {
     name: "JetBrains IDEs",
     integration: "input-method",
     note: "Integrated terminal across the IDE family.",
@@ -184,17 +192,18 @@ export const terminalSupport: TerminalSupport[] = [
     name: "Kiro",
     integration: "xterm",
     note: "Integrated terminal of the VS Code-based IDE, located through the xterm.js caret.",
-    isNew: true,
   },
   {
     name: "Orca",
     integration: "xterm",
     note: "Terminal panes of the agent development environment, located through the xterm.js caret.",
+    isNew: true,
   },
   {
     name: "Antigravity IDE",
     integration: "xterm",
     note: "Integrated terminal of the VS Code-based IDE, located through the xterm.js caret.",
+    isNew: true,
   },
   {
     name: "VS Code",
@@ -250,7 +259,7 @@ export const faqs: Faq[] = [
   {
     question: "Which terminals does Easy Complete support?",
     answer:
-      "Easy Complete supports Ghostty, Otty, Kitty, WezTerm, Alacritty, Zed, iTerm2, Apple Terminal, VS Code (including Cursor, Windsurf, and Trae), Kiro, Orca, Antigravity IDE, ChatGPT (Codex), and JetBrains IDE terminals. Kiro was added in v2.4.0.",
+      "Easy Complete supports Ghostty, Otty, Kitty, WezTerm, Alacritty, Zed, Herdr, iTerm2, Apple Terminal, VS Code (including Cursor, Windsurf, and Trae), Kiro, Orca, Antigravity IDE, ChatGPT (Codex), and JetBrains IDE terminals. Orca and Antigravity IDE were added in v2.9.0.",
   },
   {
     question: "How do I install Easy Complete?",
@@ -392,7 +401,7 @@ export const processes: Process[] = [
   },
   {
     bin: "ec",
-    crate: "q_cli",
-    role: "CLI entry point — setup, integrations, diagnostic, settings and more.",
+    crate: "ec_cli",
+    role: "CLI entry point — integrations, doctor, diagnostic, settings, uninstall and more.",
   },
 ];

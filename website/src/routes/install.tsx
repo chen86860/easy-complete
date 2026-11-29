@@ -131,7 +131,7 @@ function InstallPage() {
           className={GUIDE_CODE}
         >{`git clone https://github.com/chen86860/easy-complete.git
 cd easy-complete
-./install.sh`}</pre>
+./scripts/install.sh`}</pre>
 
         <RelatedGuides
           links={[

@@ -356,7 +356,7 @@ export function App({
                 return t.slug ? (
                   <a
                     key={t.name}
-                    href={`/terminals/${t.slug}`}
+                    href={`${t.zhGuide ? LOCALE_PREFIX[locale] : ""}/terminals/${t.slug}`}
                     className={chipClass}
                     title={copy.terminalGuideTitle(t.name)}
                   >

@@ -8,8 +8,8 @@ const HREFLANG: Record<Locale, string> = {
 };
 
 export const SITE_NAME = "Easy Complete";
-/** Keep in sync with the workspace `Cargo.toml` version on each release. */
-export const APP_VERSION = "2.10.0-beta.8";
+/** Latest stable release version, matching the releases/latest DMG link. */
+export const APP_VERSION = "2.9.0";
 export const HOME_TITLE = "Easy Complete — macOS Terminal Autocomplete";
 export const HOME_DESCRIPTION =
   "Easy Complete adds IDE-style inline autocomplete to your macOS terminal. Fast, local, open source, and built for git, npm, docker, cargo, and more.";
@@ -267,7 +267,9 @@ export function SeoJsonLd({ data }: { data: unknown }): ReactNode {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify(data).replace(/</g, "\\u003c"),
+      }}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Install, State } from "@easy-complete/api-bindings";
 import { useI18n } from "../i18n";
 import { terminalList } from "../utils/terminal-list";
@@ -48,6 +48,8 @@ function toInstallComponent(id: PermissionId): Install.Component {
 
 export function usePermissionCheck() {
   const { t } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [states, setStates] = useState<Record<PermissionId, PermissionState>>({
     accessibility: "checking",
     shellIntegration: "checking",
@@ -96,9 +98,11 @@ export function usePermissionCheck() {
   );
 
   const checkOne = useCallback(
-    async (id: PermissionId) => {
+    async (id: PermissionId, options?: { preserveDetail?: boolean }) => {
       setStates((previous) => ({ ...previous, [id]: "checking" }));
-      setDetails((previous) => ({ ...previous, [id]: undefined }));
+      if (!options?.preserveDetail) {
+        setDetails((previous) => ({ ...previous, [id]: undefined }));
+      }
 
       try {
         const installed = await Install.isInstalled(toInstallComponent(id));
@@ -106,15 +110,18 @@ export function usePermissionCheck() {
           ...previous,
           [id]: installed ? "ready" : "missing",
         }));
+        if (installed) {
+          setDetails((previous) => ({ ...previous, [id]: undefined }));
+        }
       } catch (error) {
         setStates((previous) => ({ ...previous, [id]: "error" }));
         setDetails((previous) => ({
           ...previous,
-          [id]: asMessage(error, t("permission.checkError")),
+          [id]: asMessage(error, tRef.current("permission.checkError")),
         }));
       }
     },
-    [t],
+    [],
   );
 
   const refresh = useCallback(async () => {
@@ -123,24 +130,36 @@ export function usePermissionCheck() {
     );
   }, [checkOne]);
 
-  const repair = useCallback(
+  const runRepair = useCallback(
     async (id: PermissionId) => {
-      setRepairing(id);
       setDetails((previous) => ({ ...previous, [id]: undefined }));
+      let failed = false;
 
       try {
         await Install.install(toInstallComponent(id));
       } catch (error) {
+        failed = true;
         setDetails((previous) => ({
           ...previous,
-          [id]: asMessage(error, t("permission.checkError")),
+          [id]: asMessage(error, tRef.current("permission.checkError")),
         }));
       } finally {
-        await checkOne(id);
+        await checkOne(id, { preserveDetail: failed });
+      }
+    },
+    [checkOne],
+  );
+
+  const repair = useCallback(
+    async (id: PermissionId) => {
+      setRepairing(id);
+      try {
+        await runRepair(id);
+      } finally {
         setRepairing(null);
       }
     },
-    [checkOne, t],
+    [runRepair],
   );
 
   const repairAll = useCallback(async () => {
@@ -149,22 +168,24 @@ export function usePermissionCheck() {
     try {
       for (const requirement of requirements) {
         if (requirement.optional) continue;
-        await repair(requirement.id);
+        await runRepair(requirement.id);
       }
     } finally {
       setRepairing(null);
     }
-  }, [repair, requirements]);
+  }, [requirements, runRepair]);
 
   useEffect(() => {
     refresh().catch(() => {});
   }, [refresh]);
 
   useEffect(() => {
+    let active = true;
     let unsubscribe: (() => void) | undefined;
 
     Install.installStatus
       .subscribe("accessibility", (installed) => {
+        if (!active) return { unsubscribe: false };
         setStates((previous) => ({
           ...previous,
           accessibility: installed ? "ready" : "missing",
@@ -172,11 +193,18 @@ export function usePermissionCheck() {
         return { unsubscribe: false };
       })
       ?.then((subscription) => {
-        unsubscribe = subscription.unsubscribe;
+        if (!active) {
+          subscription.unsubscribe();
+        } else {
+          unsubscribe = subscription.unsubscribe;
+        }
       })
       .catch(() => {});
 
-    return () => unsubscribe?.();
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, []);
 
   const permissions = useMemo<PermissionStatus[]>(

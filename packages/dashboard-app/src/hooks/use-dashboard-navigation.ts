@@ -5,6 +5,7 @@ import { sectionForPath } from "../utils/section-for-path";
 
 export function useDashboardNavigation(setSection: (section: Section) => void) {
   useEffect(() => {
+    let active = true;
     let unsubscribe: (() => void) | undefined;
 
     setSection(sectionForPath(window.location.pathname));
@@ -12,7 +13,7 @@ export function useDashboardNavigation(setSection: (section: Section) => void) {
     EventNotifications.subscribe<DashboardNavigatePayload>(
       "dashboard.navigate",
       (payload) => {
-        if (payload?.path) {
+        if (active && payload?.path) {
           window.history.replaceState(null, "", payload.path);
           setSection(sectionForPath(payload.path));
         }
@@ -21,10 +22,17 @@ export function useDashboardNavigation(setSection: (section: Section) => void) {
       },
     )
       ?.then((subscription) => {
-        unsubscribe = subscription.unsubscribe;
+        if (!active) {
+          subscription.unsubscribe();
+        } else {
+          unsubscribe = subscription.unsubscribe;
+        }
       })
       .catch(() => {});
 
-    return () => unsubscribe?.();
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, [setSection]);
 }

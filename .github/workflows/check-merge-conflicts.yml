@@ -18,6 +18,7 @@ jobs:
     # reports success, so the check never sits pending.
     if: github.base_ref != 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -26,14 +27,15 @@ jobs:
 
       - name: Check if PR is against main branch
         id: check-target-branch
+        env:
+          TARGET_BRANCH: ${{ github.base_ref }}
         run: |
-          TARGET_BRANCH="${{ github.base_ref }}"
           if [[ "$TARGET_BRANCH" == "main" ]]; then
             echo "PR is against main branch, no need to check for conflicts"
-            echo "is_main=true" >> $GITHUB_OUTPUT
+            echo "is_main=true" >> "$GITHUB_OUTPUT"
           else
             echo "PR is not against main branch, will check for conflicts"
-            echo "is_main=false" >> $GITHUB_OUTPUT
+            echo "is_main=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Check for merge conflicts with main

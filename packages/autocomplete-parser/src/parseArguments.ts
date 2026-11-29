@@ -113,8 +113,10 @@ export const createArgState = (args?: Internal.Arg[]): ArgArrayState => {
       }
 
       if (updatedGenerator && generator.filterTemplateSuggestions) {
-        updatedGenerator.filterTemplateSuggestions =
-          generator.filterTemplateSuggestions;
+        updatedGenerator = {
+          ...updatedGenerator,
+          filterTemplateSuggestions: generator.filterTemplateSuggestions,
+        };
       }
       updatedGenerators.add(updatedGenerator ?? generator);
     }

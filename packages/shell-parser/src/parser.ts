@@ -506,9 +506,13 @@ const parseAssignmentNode = (
   const operator = str.charAt(equalsIndex - 1) === "+" ? "+=" : "=";
   const firstOperatorCharIndex =
     operator === "=" ? equalsIndex : equalsIndex - 1;
-  const firstSquareBracketIndex = str
+  const relativeSquareBracketIndex = str
     .slice(startIndex, firstOperatorCharIndex)
     .indexOf("[");
+  const firstSquareBracketIndex =
+    relativeSquareBracketIndex !== -1
+      ? startIndex + relativeSquareBracketIndex
+      : -1;
   let nameNode: SubscriptNode | BaseNode<NodeType.VariableName>;
 
   const variableName = createNode<BaseNode<NodeType.VariableName>>(str, {
@@ -549,7 +553,8 @@ const parseAssignmentNode = (
     type: NodeType.Assignment,
     operator,
     children,
-    complete: children[children.length - 1].complete,
+    complete:
+      children.length > 0 ? children[children.length - 1].complete : true,
   });
 };
 

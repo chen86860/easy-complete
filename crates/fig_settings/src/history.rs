@@ -173,7 +173,7 @@ impl History {
         Ok(rows_mapped)
     }
 
-    /// A raw sql query that returns a json array of objects
+    /// A raw read-only sql query that returns a json array of objects
     pub fn query<P: rusqlite::Params>(
         &self,
         query: &str,
@@ -181,6 +181,9 @@ impl History {
     ) -> Result<Vec<serde_json::Map<String, serde_json::Value>>> {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(query)?;
+        if !stmt.readonly() {
+            return Err(crate::Error::ReadOnlyQueryRequired);
+        }
         let rows = stmt.query_map(params, |row| {
             let row_count = row.as_ref().column_count();
             let mut map = serde_json::Map::with_capacity(row_count);
@@ -549,5 +552,14 @@ mod tests {
             .as_object()
             .unwrap()
         );
+
+        assert!(matches!(
+            history.query("DELETE FROM history", ()),
+            Err(crate::Error::ReadOnlyQueryRequired)
+        ));
+        assert!(matches!(
+            history.query("INSERT INTO state (key, value) VALUES ('k', 'v')", ()),
+            Err(crate::Error::ReadOnlyQueryRequired)
+        ));
     }
 }

@@ -48,7 +48,7 @@ pub fn fix_permissions(env: &Env) -> Result<()> {
         if let Ok(integrations) = shell.get_shell_integrations(env) {
             for integration in integrations {
                 let path = integration.path();
-                match std::fs::metadata(&path) {
+                match std::fs::symlink_metadata(&path) {
                     Ok(metadata) => {
                         updated |= fix_permissions_for_path(&path, &metadata, &user_uid, &user_gid)?;
                     },
@@ -113,4 +113,29 @@ fn fix_permissions_for_path(path: &Path, metadata: &Metadata, user_uid: &Uid, us
     }
 
     Ok(updated)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::symlink;
+
+    use super::*;
+
+    #[test]
+    fn skips_symlinks_without_modifying_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("target.txt");
+        let link = dir.path().join(".zshrc");
+        std::fs::write(&target, "secret").unwrap();
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o400)).unwrap();
+        symlink(&target, &link).unwrap();
+
+        let metadata = std::fs::symlink_metadata(&link).unwrap();
+        let uid = nix::unistd::getuid();
+        let gid = nix::unistd::getgid();
+
+        let updated = fix_permissions_for_path(&link, &metadata, &uid, &gid).unwrap();
+        assert!(!updated);
+        assert_eq!(std::fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o400);
+    }
 }

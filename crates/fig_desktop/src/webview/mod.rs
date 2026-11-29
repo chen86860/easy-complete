@@ -1209,9 +1209,13 @@ where
     }
 
     move |url: String| match regex_set.as_ref().ok().and_then(|r| {
-        Url::parse(&url)
-            .ok()
-            .and_then(|url| url.domain().map(|domain| r.is_match(domain)))
+        Url::parse(&url).ok().and_then(|url| {
+            let allowed_scheme = matches!(url.scheme(), "ecresource" | "http" | "https");
+            if !allowed_scheme {
+                return Some(false);
+            }
+            url.host_str().map(|host| r.is_match(host))
+        })
     }) {
         Some(true) => {
             trace!("{window_id} allowed url: {url}");
@@ -1538,7 +1542,7 @@ pub fn build_autocomplete(
         .with_devtools(cfg!(debug_assertions))
         .with_transparent(true)
         .with_initialization_script(javascript_init(true))
-        .with_navigation_handler(navigation_handler(AUTOCOMPLETE_ID, &[r"localhost$", r"^127\.0\.0\.1$"]))
+        .with_navigation_handler(navigation_handler(AUTOCOMPLETE_ID, &[r"^localhost$", r"^127\.0\.0\.1$"]))
         .with_clipboard(true)
         .with_hotkeys_zoom(true)
         .with_accept_first_mouse(true);
@@ -1751,5 +1755,19 @@ mod tests {
         assert!(!autocomplete_should_release(3, 4, 0, false));
         assert!(!autocomplete_should_release(4, 4, 1, false));
         assert!(!autocomplete_should_release(4, 4, 0, true));
+    }
+
+    #[test]
+    fn navigation_handler_blocks_spoofed_domains_and_non_web_schemes() {
+        let handler = super::navigation_handler(super::AUTOCOMPLETE_ID, &[r"^localhost$", r"^127\.0\.0\.1$"]);
+        assert!(handler("ecresource://localhost/index.html".into()));
+        assert!(handler("http://localhost:3124/".into()));
+        assert!(handler("https://127.0.0.1:3125/".into()));
+
+        assert!(!handler("https://evillocalhost/".into()));
+        assert!(!handler("http://attacker.localhost/".into()));
+        assert!(!handler("file://localhost/etc/passwd".into()));
+        assert!(!handler("javascript:alert(1)".into()));
+        assert!(!handler("data:text/html,<script>alert(1)</script>".into()));
     }
 }

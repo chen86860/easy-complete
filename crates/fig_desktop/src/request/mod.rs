@@ -8,7 +8,7 @@ mod window;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use fig_desktop_api::handler::Wrapped;
+use fig_desktop_api::handler::{ClientOriginatedSubMessage, Wrapped};
 use fig_desktop_api::kv::{DashKVStore, KVStore};
 #[allow(unused_imports)]
 pub use fig_desktop_api::requests::{Error, RequestResult, RequestResultImpl};
@@ -26,7 +26,56 @@ use tracing::{trace, warn};
 use crate::event::{EmitEventName, Event, WindowEvent};
 use crate::webview::WindowId;
 use crate::webview::notification::WebviewNotificationsState;
-use crate::{EventLoopProxy, InterceptState};
+use crate::{AUTOCOMPLETE_ID, DASHBOARD_ID, EventLoopProxy, InterceptState};
+
+/// Enforces per-window least-privilege boundaries on WebView API requests.
+pub fn validate_window_request(window_id: &WindowId, message: &ClientOriginatedMessage) -> Result<(), String> {
+    let Some(submessage) = message.submessage.as_ref() else {
+        return Ok(());
+    };
+
+    let allowed = match submessage {
+        // Unused / retired high-risk primitives are denied for every WebView.
+        ClientOriginatedSubMessage::WriteFileRequest(_)
+        | ClientOriginatedSubMessage::CreateDirectoryRequest(_)
+        | ClientOriginatedSubMessage::HistoryQueryRequest(_) => false,
+
+        // Shared safe requests across both Dashboard and Autocomplete.
+        ClientOriginatedSubMessage::GetSettingsPropertyRequest(_)
+        | ClientOriginatedSubMessage::UpdateSettingsPropertyRequest(_)
+        | ClientOriginatedSubMessage::GetLocalStateRequest(_)
+        | ClientOriginatedSubMessage::NotificationRequest(_)
+        | ClientOriginatedSubMessage::PositionWindowRequest(_)
+        | ClientOriginatedSubMessage::WindowFocusRequest(_)
+        | ClientOriginatedSubMessage::DragWindowRequest(_)
+        | ClientOriginatedSubMessage::PingRequest(_)
+        | ClientOriginatedSubMessage::GetPlatformInfoRequest(_) => true,
+
+        // Dashboard-only capabilities.
+        ClientOriginatedSubMessage::UpdateLocalStateRequest(_)
+        | ClientOriginatedSubMessage::OnboardingRequest(_)
+        | ClientOriginatedSubMessage::InstallRequest(_)
+        | ClientOriginatedSubMessage::OpenInExternalApplicationRequest(_)
+        | ClientOriginatedSubMessage::UpdateApplicationRequest(_)
+        | ClientOriginatedSubMessage::CheckForUpdatesRequest(_) => *window_id == DASHBOARD_ID,
+
+        // Autocomplete-only capabilities (completion generators, terminal insertion, read-only fs, dev spec log).
+        ClientOriginatedSubMessage::InsertTextRequest(_)
+        | ClientOriginatedSubMessage::RunProcessRequest(_)
+        | ClientOriginatedSubMessage::UpdateApplicationPropertiesRequest(_)
+        | ClientOriginatedSubMessage::ReadFileRequest(_)
+        | ClientOriginatedSubMessage::AppendToFileRequest(_)
+        | ClientOriginatedSubMessage::ContentsOfDirectoryRequest(_)
+        | ClientOriginatedSubMessage::DestinationOfSymbolicLinkRequest(_) => *window_id == AUTOCOMPLETE_ID,
+    };
+
+    if allowed {
+        Ok(())
+    } else {
+        warn!(%window_id, "Denied disallowed WebView API request");
+        Err(format!("Request is not permitted for window '{window_id}'"))
+    }
+}
 
 pub struct Context<'a> {
     pub figterm_state: &'a FigtermState,
@@ -169,31 +218,38 @@ pub async fn api_request(
         Ok(request) => {
             let id = request.id;
             trace!(?request, %window_id, "Received request");
-            match fig_desktop_api::handler::api_request(
-                EventHandler::default(),
-                Context {
-                    figterm_state,
-                    intercept_state,
-                    notifications_state,
-                    proxy,
-                    window_id: &window_id,
-                    dash_kv_store,
-                    settings: &Settings::new(),
-                    state: &State::new(),
-                    ctx: fig_os_shim::Context::new(),
-                },
-                request,
-            )
-            .await
-            {
-                Ok(response) => response,
-                Err(err) => {
-                    warn!(?err, ?id, "Error handling request");
-                    ServerOriginatedMessage {
-                        id,
-                        submessage: Some(ServerOriginatedSubMessage::Error(err.to_string())),
-                    }
-                },
+            if let Err(err) = validate_window_request(&window_id, &request) {
+                ServerOriginatedMessage {
+                    id,
+                    submessage: Some(ServerOriginatedSubMessage::Error(err)),
+                }
+            } else {
+                match fig_desktop_api::handler::api_request(
+                    EventHandler::default(),
+                    Context {
+                        figterm_state,
+                        intercept_state,
+                        notifications_state,
+                        proxy,
+                        window_id: &window_id,
+                        dash_kv_store,
+                        settings: &Settings::new(),
+                        state: &State::new(),
+                        ctx: fig_os_shim::Context::new(),
+                    },
+                    request,
+                )
+                .await
+                {
+                    Ok(response) => response,
+                    Err(err) => {
+                        warn!(?err, ?id, "Error handling request");
+                        ServerOriginatedMessage {
+                            id,
+                            submessage: Some(ServerOriginatedSubMessage::Error(err.to_string())),
+                        }
+                    },
+                }
             }
         },
         Err(err) => {
@@ -217,4 +273,107 @@ pub async fn api_request(
             },
         })
         .unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    use fig_proto::fig::{
+        CreateDirectoryRequest, HistoryQueryRequest, InstallRequest, OpenInExternalApplicationRequest, WriteFileRequest,
+    };
+
+    use super::*;
+
+    fn msg(submessage: ClientOriginatedSubMessage) -> ClientOriginatedMessage {
+        ClientOriginatedMessage {
+            id: Some(1),
+            submessage: Some(submessage),
+        }
+    }
+
+    #[test]
+    fn denies_write_file_mkdir_and_history_query_for_all_windows() {
+        for window in [&AUTOCOMPLETE_ID, &DASHBOARD_ID] {
+            assert!(
+                validate_window_request(
+                    window,
+                    &msg(ClientOriginatedSubMessage::WriteFileRequest(WriteFileRequest::default()))
+                )
+                .is_err()
+            );
+            assert!(
+                validate_window_request(
+                    window,
+                    &msg(ClientOriginatedSubMessage::CreateDirectoryRequest(
+                        CreateDirectoryRequest::default()
+                    ))
+                )
+                .is_err()
+            );
+            assert!(
+                validate_window_request(
+                    window,
+                    &msg(ClientOriginatedSubMessage::HistoryQueryRequest(
+                        HistoryQueryRequest::default()
+                    ))
+                )
+                .is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn enforces_per_window_capability_boundaries() {
+        assert!(
+            validate_window_request(
+                &DASHBOARD_ID,
+                &msg(ClientOriginatedSubMessage::RunProcessRequest(
+                    RunProcessRequest::default()
+                ))
+            )
+            .is_err()
+        );
+        assert!(
+            validate_window_request(
+                &AUTOCOMPLETE_ID,
+                &msg(ClientOriginatedSubMessage::RunProcessRequest(
+                    RunProcessRequest::default()
+                ))
+            )
+            .is_ok()
+        );
+
+        assert!(
+            validate_window_request(
+                &AUTOCOMPLETE_ID,
+                &msg(ClientOriginatedSubMessage::InstallRequest(InstallRequest::default()))
+            )
+            .is_err()
+        );
+        assert!(
+            validate_window_request(
+                &DASHBOARD_ID,
+                &msg(ClientOriginatedSubMessage::InstallRequest(InstallRequest::default()))
+            )
+            .is_ok()
+        );
+
+        assert!(
+            validate_window_request(
+                &AUTOCOMPLETE_ID,
+                &msg(ClientOriginatedSubMessage::OpenInExternalApplicationRequest(
+                    OpenInExternalApplicationRequest::default()
+                ))
+            )
+            .is_err()
+        );
+        assert!(
+            validate_window_request(
+                &DASHBOARD_ID,
+                &msg(ClientOriginatedSubMessage::OpenInExternalApplicationRequest(
+                    OpenInExternalApplicationRequest::default()
+                ))
+            )
+            .is_ok()
+        );
+    }
 }

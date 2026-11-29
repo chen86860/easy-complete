@@ -6,10 +6,11 @@ use fig_os_shim::Context as OsContext;
 use fig_proto::fig::ClientOriginatedMessage;
 use fig_proto::prost::Message;
 use fig_settings::{Settings, State};
-use wry::http::header::CONTENT_TYPE;
+use wry::http::header::{CONTENT_TYPE, ORIGIN};
 use wry::http::{HeaderValue, Method, Request, Response, StatusCode};
 
-use crate::request::{Context, EventHandler};
+use crate::request::{Context, EventHandler, validate_window_request};
+use crate::utils::is_allowed_local_origin;
 use crate::webview::{DASH_KV_STORE, FIGTERM_STATE, GLOBAL_PROXY, INTERCEPT_STATE, NOTIFICATIONS_STATE, WindowId};
 
 static APPLICATION_FIG_API: HeaderValue = HeaderValue::from_static("application/fig-api");
@@ -38,7 +39,27 @@ pub async fn handle(
             .body(Cow::Owned(body.into()))?);
     }
 
+    if let Some(origin) = request.headers().get(ORIGIN) {
+        let allowed = origin.to_str().ok().is_some_and(is_allowed_local_origin);
+        if !allowed {
+            return Ok(Response::builder()
+                .status(StatusCode::FORBIDDEN)
+                .body(Cow::Borrowed(b"Forbidden origin".as_slice()))?);
+        }
+    }
+
     let client_message = ClientOriginatedMessage::decode(Bytes::from(request.into_body()))?;
+    if let Err(err) = validate_window_request(&window_id, &client_message) {
+        let server_message = fig_proto::fig::ServerOriginatedMessage {
+            id: client_message.id,
+            submessage: Some(fig_desktop_api::handler::ServerOriginatedSubMessage::Error(err)),
+        };
+        return Ok(Response::builder()
+            .status(StatusCode::OK)
+            .header(CONTENT_TYPE, &APPLICATION_FIG_API)
+            .body(server_message.encode_to_vec().into())?);
+    }
+
     let server_message = fig_desktop_api::handler::api_request(
         EventHandler::default(),
         Context {
@@ -92,9 +113,18 @@ mod tests {
         let request = Request::builder()
             .method(Method::POST)
             .header(CONTENT_TYPE, "text/plain")
+            .body(body.clone())
+            .unwrap();
+        let response = handle(ctx.clone(), request, id.clone()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+
+        let request = Request::builder()
+            .method(Method::POST)
+            .header(CONTENT_TYPE, &APPLICATION_FIG_API)
+            .header(ORIGIN, "https://evil.example")
             .body(body)
             .unwrap();
         let response = handle(ctx, request, id).await.unwrap();
-        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 }

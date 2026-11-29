@@ -11,6 +11,7 @@
       "packages/api-bindings/src/**",
       "packages/api-bindings-wrappers/src/**",
       "packages/autocomplete-app/src/**",
+      "packages/autocomplete-app/scripts/**",
       "packages/autocomplete-parser/src/**",
       "packages/autocomplete-parser/tests/**",
       "packages/dashboard-app/src/**",

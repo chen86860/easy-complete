@@ -22,7 +22,7 @@ DEFAULT_SPARKLE_BETA_APPCAST_URL="https://github.com/chen86860/easy-complete/rel
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION=$(cargo metadata --no-deps --format-version 1 | python3 -c "import sys,json; print(json.load(sys.stdin)['packages'][0]['version'])" 2>/dev/null || echo "dev")
+VERSION=$(cargo metadata --no-deps --format-version 1 | python3 -c "import sys,json; print(next(p['version'] for p in json.load(sys.stdin)['packages'] if p['name'] == 'fig_desktop'))" 2>/dev/null || echo "dev")
 # CFBundleVersion is what Sparkle compares, so it must order prereleases correctly.
 BUNDLE_VERSION=$("${REPO_DIR}/scripts/sparkle-version.sh" "$VERSION" 2>/dev/null || echo "$VERSION")
 
@@ -66,7 +66,7 @@ info "Building Rust binaries (profile: ${CARGO_PROFILE})..."
 # Either being unset disables telemetry silently.
 POSTHOG_ENDPOINT="${POSTHOG_ENDPOINT:-}" \
 POSTHOG_API_KEY="${POSTHOG_API_KEY:-}" \
-cargo build --profile "$CARGO_PROFILE" -p fig_desktop -p figterm -p ec_cli -p fig_input_method
+cargo build --locked --profile "$CARGO_PROFILE" -p fig_desktop -p figterm -p ec_cli -p fig_input_method
 
 info "Building TypeScript frontend..."
 pnpm turbo build --filter="./packages/*"

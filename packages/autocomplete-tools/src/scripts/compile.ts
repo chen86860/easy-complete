@@ -20,7 +20,7 @@ function invalidateCache() {
 /**
  * Generate index files for spec build
  */
-async function generateIndex(outdir: string, files: string[]) {
+export async function generateIndex(outdir: string, files: string[]) {
   const parsedFiles = files.map(path.parse);
 
   const diffVersionedSpecNames = parsedFiles
@@ -91,22 +91,39 @@ export { completions as default }
  * Transpiles all passed files and prints the progress
  * @param specs Array of filepaths
  */
-async function processFiles(files: string[], isDev?: boolean, outdir?: string, notifyApp?: boolean) {
+async function processFiles(
+  files: string[],
+  isDev?: boolean,
+  outdir?: string,
+  notifyApp?: boolean,
+  indexFiles?: string[]
+) {
   const fileName = files.length === 1 ? files[0] : `${files.length} specs`;
+  const targetOutdir = outdir ?? DEFAULT_DESTINATION_FOLDER_NAME;
 
-  await Promise.all([
+  const tasks: Promise<unknown>[] = [
     build({
       entryPoints: files,
-      outdir: outdir ?? DEFAULT_DESTINATION_FOLDER_NAME,
+      outdir: targetOutdir,
       bundle: true,
       outbase: "src",
       format: "esm",
       minify: true,
       plugins: [NodeModulesPolyfillPlugin()],
       ...(isDev && { sourcemap: "inline" }),
-    }).catch((e) => SpecLogger.log(`Error building ${fileName}: ${e.message}`, Level.ERROR)),
-    generateIndex(outdir ?? DEFAULT_DESTINATION_FOLDER_NAME, files),
-  ]);
+    }).catch((e) => {
+      SpecLogger.log(`Error building ${fileName}: ${e.message}`, Level.ERROR);
+      if (!isDev) {
+        throw e;
+      }
+    }),
+  ];
+
+  if (indexFiles) {
+    tasks.push(generateIndex(targetOutdir, indexFiles));
+  }
+
+  await Promise.all(tasks);
 
   SpecLogger.log(`Built ${fileName}`);
   // Only dev mode talks to the running app; a plain build must not change its settings.
@@ -125,14 +142,22 @@ export async function runCompiler({
   const SOURCE_FILE_GLOB = `${SOURCE_FOLDER_NAME}/**/*.ts`;
   const files = await glob(SOURCE_FILE_GLOB);
 
-  await processFiles(files, undefined, outdir, notifyApp);
+  await processFiles(files, undefined, outdir, notifyApp, files);
 
   if (watch) {
     const watcher = chokidar.watch(SOURCE_FILE_GLOB, { ignoreInitial: true });
 
-    // Process the changed file
+    // Recompile changed spec without clobbering index.json; re-index all specs on add/unlink.
     watcher.on("change", (file) => processFiles([file], true, outdir, notifyApp));
-    watcher.on("add", (file) => processFiles([file], true, outdir, notifyApp));
+    watcher.on("add", async (file) => {
+      const allFiles = await glob(SOURCE_FILE_GLOB);
+      await processFiles([file], true, outdir, notifyApp, allFiles);
+    });
+    watcher.on("unlink", async () => {
+      const allFiles = await glob(SOURCE_FILE_GLOB);
+      await generateIndex(outdir ?? DEFAULT_DESTINATION_FOLDER_NAME, allFiles);
+      if (notifyApp) invalidateCache();
+    });
   }
 }
 

@@ -161,14 +161,14 @@ function App() {
   }, [alwaysShowDescription]);
 
   // Effect hooks into fig autocomplete events, parser, async generator results, and keypresses.
-  const toggleDescriptionPopout = () => {
+  const toggleDescriptionPopout = useCallback(() => {
     setWindowState((state) => ({
       // if we are bringing the description back to the suggestion list, set isAboveCursor to false.
       isAboveCursor: state.isDescriptionSeparate ? false : state.isAboveCursor,
       isDescriptionSeparate: !state.isDescriptionSeparate,
       descriptionPosition: "unknown",
     }));
-  };
+  }, []);
 
   const changeSize = useCallback((direction: Direction): void => {
     // --font-size is read from the stylesheet as " 12.8px". We just want the number

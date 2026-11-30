@@ -56,14 +56,20 @@ export const useAutocompleteKeypressCallback = (
     (delta: number, hideOnNegative = false) => {
       let newIndex = selectedIndex + delta;
       let newVisibleState = visibleState;
-      if (scrollWrapAround) {
+      if (scrollWrapAround && suggestions.length > 0) {
         newIndex = (newIndex + suggestions.length) % suggestions.length;
       } else if (newIndex === -1 && hideOnNegative) {
         newVisibleState = Visibility.HIDDEN_UNTIL_KEYPRESS;
       }
       scrollToIndex(newIndex, newVisibleState);
     },
-    [selectedIndex, visibleState, suggestions.length, scrollWrapAround],
+    [
+      selectedIndex,
+      visibleState,
+      suggestions.length,
+      scrollWrapAround,
+      scrollToIndex,
+    ],
   );
 
   return useCallback(
@@ -71,7 +77,7 @@ export const useAutocompleteKeypressCallback = (
       const { action, keypress, context: shellContext } = notification;
       logger.debug("Handling keypress", { notification, keypress, action });
 
-      setFigState({ ...figState, shellContext });
+      setFigState((prev) => ({ ...prev, shellContext }));
 
       if (
         getSetting<boolean>(SETTINGS.ONLY_SHOW_ON_TAB) &&
@@ -162,10 +168,11 @@ export const useAutocompleteKeypressCallback = (
         case AutocompleteAction.SELECT_SUGGESTION_8:
         case AutocompleteAction.SELECT_SUGGESTION_9:
         case AutocompleteAction.SELECT_SUGGESTION_10: {
-          const suggestionIndex = parseInt(action, 10) - 1;
+          const suggestionIndex =
+            parseInt(action.replace("selectSuggestion", ""), 10) - 1;
           if (
+            suggestionIndex >= 0 &&
             suggestionIndex <= suggestions.length - 1 &&
-            suggestionIndex <= 0 &&
             suggestionIndex <= 9
           ) {
             scrollToIndex(suggestionIndex, Visibility.VISIBLE);
@@ -183,6 +190,10 @@ export const useAutocompleteKeypressCallback = (
       insertCommonPrefix,
       insertTextForItem,
       selectedItem,
+      suggestions,
+      scrollToIndex,
+      shake,
+      setUserFuzzySearchEnabled,
       toggleDescriptionPopout,
       visibleState,
       setVisibleState,

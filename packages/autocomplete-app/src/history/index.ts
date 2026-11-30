@@ -139,7 +139,7 @@ export const loadHistorySource = async (
   items: HistoryEntry[],
   aliases: AliasMap,
 ): Promise<HistorySource> => {
-  const entryMap: Record<string, HistoryEntry> = {};
+  const entryMap: Record<string, HistoryEntry> = Object.create(null);
   const allLocations: string[] = [];
 
   const fakeCWD = "_fig/fake_cwd";
@@ -288,7 +288,7 @@ export const loadHistory = async (
 
   const command = getSetting<string>(SETTINGS.HISTORY_COMMAND);
   if (command) {
-    loadHistoryCommand(command);
+    await loadHistoryCommand(command).catch(() => {});
   } else {
     await loadHistoryCommand("fc -R; fc -ln 1", "zsh").catch(() => {});
     await loadHistoryCommand("history -r; fc -ln 1", "bash").catch(() => {});
@@ -427,7 +427,7 @@ export const getFullHistorySuggestions = (
       searchTermToken.originalNode.innerText.length
     : 0;
   const prefix = buffer.slice(0, prefixLength);
-  const frequencies: Record<string, number> = {};
+  const frequencies: Record<string, number> = Object.create(null);
   const suggestions: string[] = [];
   const historyEntries: HistoryEntry[] = [];
 

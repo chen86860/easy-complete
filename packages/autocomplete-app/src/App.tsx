@@ -16,7 +16,6 @@ import React, {
 import logger from "loglevel";
 import { getCWDForFilesAndFolders } from "@easy-complete/shared/utils";
 import * as jsxRuntime from "react/jsx-runtime";
-import * as figApiBindings from "@easy-complete/api-bindings";
 import { getMaxHeight, getMaxWidth, POPOUT_WIDTH } from "./window";
 import { useParseArgumentsEffect } from "./parser/hooks";
 import { ensureHistoryLoaded } from "./history";
@@ -55,9 +54,6 @@ import LoadingIcon from "./components/LoadingIcon";
 // @ts-ignore
 window.jsxRuntime = jsxRuntime;
 window.React = React;
-// biome-ignore lint/suspicious/noTsIgnore: these globals are not declared on Window
-// @ts-ignore
-window.figApiBindings = figApiBindings;
 
 const getIconPath = (cwd: string): string => {
   const { home } = fig.constants ?? {};

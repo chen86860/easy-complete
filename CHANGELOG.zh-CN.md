@@ -9,7 +9,6 @@
 - 新增：`ghostty`、`ffprobe`、`diskutil`、`hdiutil`、`git lfs` 和 `sv`（Svelte CLI）的补全。主题、字体、编解码器、磁盘和已挂载的镜像直接取自你的 Mac，抹掉或覆盖磁盘的命令会标为危险操作（#337–#342，感谢 @kitschpatrol）
 - 变更：`atuin` 补全更新到 atuin 18.25，新增 `threads`、`mcp`、`config`、`daemon`、`scripts`、`doctor` 等原 spec 之后加入的命令，移除 `server` 和 `uuid`
 - 变更：`gh`、`mise`、`uv` 补全跟上 gh 2.105、mise 2026.11 和 uv 0.13，补上 spec 缺少的命令和选项，例如 `gh release create`、`gh discussion`、`mise dotfiles`、`mise bootstrap`、`uv auth` 和 `uv format`
-- 修复：收紧 WebView 导航、Origin 校验与按窗口隔离的 API 权限，限制历史查询仅允许只读 SQL，并修复 `ec debug fix-permissions` 跟随符号链接的问题
 
 ## v2.9.0 - 2026-11-23
 

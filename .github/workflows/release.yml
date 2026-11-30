@@ -7,7 +7,7 @@ on:
       - "*.*.*"
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -87,7 +87,7 @@ jobs:
           rustup toolchain install "$channel" --profile minimal
           echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           # Reuse the dist dependencies warmed by CI's dist job on main instead of a tag-only cache.
           shared-key: macos-26-arm64-dist
@@ -95,7 +95,7 @@ jobs:
           save-if: "false"
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v6.0.10
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
 
       # No `cache: pnpm`: the cache would be tag scoped as well (see above).
       - name: Set up Node
@@ -119,12 +119,14 @@ jobs:
           KEYCHAIN_PASSWORD="${KEYCHAIN_PASSWORD:-$(uuidgen)}"
           CERT_PATH="$RUNNER_TEMP/developer-id.p12"
           KEYCHAIN_PATH="$RUNNER_TEMP/easy-complete-signing.keychain-db"
+          trap 'rm -f "$CERT_PATH"' EXIT
 
           echo "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$CERT_PATH"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security import "$CERT_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          rm -f "$CERT_PATH"
           mapfile -t EXISTING_KEYCHAINS < <(security list-keychain -d user | sed 's/[ "]//g')
           security list-keychain -d user -s "$KEYCHAIN_PATH" "${EXISTING_KEYCHAINS[@]}"
           security default-keychain -s "$KEYCHAIN_PATH"
@@ -257,7 +259,7 @@ jobs:
         id: changelog
         run: |
           set -euo pipefail
-          VERSION="${{ github.ref_name }}"
+          VERSION="$GITHUB_REF_NAME"
           # Headings are "## vX.Y.Z", optionally followed by " - YYYY-MM-DD". A prerelease has
           # no section of its own, so it ships what is under "## Unreleased" so far.
           section() {
@@ -271,22 +273,23 @@ jobs:
             NOTES_ZH=$(section Unreleased CHANGELOG.zh-CN.md)
           fi
           if [ -z "$NOTES" ]; then
-            NOTES="See the [GitHub release](https://github.com/${{ github.repository }}/releases/tag/${VERSION}) for details."
+            NOTES="See the [GitHub release](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${VERSION}) for details."
           fi
           # Sparkle shows the Chinese notes to users whose macOS prefers Chinese; without them
           # the appcast keeps the single English description.
+          DELIMITER="EOF_$(uuidgen)"
           {
-            echo "SPARKLE_RELEASE_NOTES<<EOF"
+            echo "SPARKLE_RELEASE_NOTES<<${DELIMITER}"
             echo "$NOTES"
-            echo "EOF"
-            echo "SPARKLE_RELEASE_NOTES_ZH<<EOF"
+            echo "${DELIMITER}"
+            echo "SPARKLE_RELEASE_NOTES_ZH<<${DELIMITER}"
             echo "$NOTES_ZH"
-            echo "EOF"
+            echo "${DELIMITER}"
           } >> "$GITHUB_ENV"
           {
-            echo "notes<<EOF"
+            echo "notes<<${DELIMITER}"
             echo "$NOTES"
-            echo "EOF"
+            echo "${DELIMITER}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Generate Sparkle appcast
@@ -389,7 +392,7 @@ jobs:
       # so the release is created as a draft, filled, and only then published.
       - name: Attach DMG to GitHub Release
         id: gh_release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
         with:
           draft: true
           files: |
@@ -432,7 +435,7 @@ jobs:
           set -euo pipefail
           make_latest=true
           [ "$IS_PRERELEASE" = "true" ] && make_latest=false
-          gh api --method PATCH "repos/${{ github.repository }}/releases/${RELEASE_ID}" \
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" \
             -F draft=false \
             -F prerelease="$IS_PRERELEASE" \
             -f make_latest="$make_latest" \
@@ -447,6 +450,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # This job has no checkout, so gh cannot infer the repository from a git remote.
           GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           FEED_TAG: beta-feed
         run: |
           set -euo pipefail
@@ -455,7 +459,7 @@ jobs:
             # commit whose workflow files differ from it (HTTP 403), and the tag only holds assets.
             gh release create "$FEED_TAG" \
               --prerelease \
-              --target "${{ github.event.repository.default_branch }}" \
+              --target "$DEFAULT_BRANCH" \
               --title "Beta update feed" \
               --notes "Rolling Sparkle appcast for users who opt into beta updates. Updated by the release workflow on every tag; do not delete."
           fi

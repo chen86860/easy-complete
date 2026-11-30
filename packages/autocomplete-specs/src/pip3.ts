@@ -1,8 +1,6 @@
-import pipCompletionSpec from "./pip";
-
 const completionSpec: Fig.Spec = {
-  ...pipCompletionSpec,
   name: "pip3",
+  loadSpec: "pip",
 };
 
 export default completionSpec;

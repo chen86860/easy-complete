@@ -1,1 +1,6 @@
-export { default } from "./git";
+const completionSpec: Fig.Spec = {
+  name: "hub",
+  loadSpec: "git",
+};
+
+export default completionSpec;

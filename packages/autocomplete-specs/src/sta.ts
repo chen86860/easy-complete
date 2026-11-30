@@ -1,1 +1,6 @@
-export { default } from "./swagger-typescript-api";
+const completionSpec: Fig.Spec = {
+  name: "sta",
+  loadSpec: "swagger-typescript-api",
+};
+
+export default completionSpec;

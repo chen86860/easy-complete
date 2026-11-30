@@ -37,7 +37,7 @@ pub async fn write_file(request: WriteFileRequest, env: &Env, fs: &Fs) -> Reques
     use fig_proto::fig::write_file_request::Data;
     let path = request.path.as_ref().ok_or_else(|| "No path provided".to_string())?;
     let resolved_path = resolve_filepath(path, env);
-    match request.data.unwrap() {
+    match request.data.ok_or_else(|| "No data provided".to_string())? {
         Data::Binary(data) => fs
             .write(&*resolved_path, data)
             .await
@@ -61,13 +61,13 @@ pub async fn append_to_file(request: AppendToFileRequest, env: &Env) -> RequestR
         .await
         .map_err(|err| format!("Failed opening file at {resolved_path}: {err}"))?;
 
-    match request.data.unwrap() {
+    match request.data.ok_or_else(|| "No data provided".to_string())? {
         Data::Binary(data) => file
-            .write(&data)
+            .write_all(&data)
             .await
             .map_err(|err| format!("Failed writing to file at {resolved_path}: {err}"))?,
         Data::Text(data) => file
-            .write(data.as_bytes())
+            .write_all(data.as_bytes())
             .await
             .map_err(|err| format!("Failed writing to file at {resolved_path}: {err}"))?,
     };

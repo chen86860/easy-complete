@@ -408,9 +408,13 @@ impl WindowState {
                 }
             },
             WindowEvent::NavigateAbsolute { url } => {
-                self.webview
-                    .evaluate_script(&format!("window.location.href = '{url}';"))
-                    .unwrap();
+                let serialized_url = serde_json::json!(url);
+                if let Err(err) = self
+                    .webview
+                    .evaluate_script(&format!("window.location.href = {serialized_url};"))
+                {
+                    warn!(%err, "Failed to navigate window");
+                }
                 *self.url.lock() = url;
             },
             WindowEvent::NavigateRelative { path } => {

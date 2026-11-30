@@ -9,13 +9,40 @@ use serde_json::json;
 use tao::dpi::{Position, Size};
 use tao::window::Icon;
 use tracing::{Instrument, debug, debug_span, error};
-use wry::http::header::{ACCESS_CONTROL_ALLOW_ORIGIN, CONTENT_TYPE};
+use wry::http::header::{ACCESS_CONTROL_ALLOW_ORIGIN, CONTENT_TYPE, ORIGIN};
 use wry::http::status::StatusCode;
 use wry::http::{HeaderValue, Request as HttpRequest, Response as HttpResponse};
 use wry::{RequestAsyncResponder, WebViewId};
 
+use crate::protocol::resource::RESOURCE_SCHEME;
 use crate::webview::WindowId;
 use crate::webview::window_id::WindowIdProvider;
+
+/// Checks whether a WebView `Origin` header belongs to a trusted local surface.
+///
+/// WKWebView may send `"null"` as the opaque origin for custom URL schemes such as
+/// `ecresource://localhost`. Remote origins are rejected.
+pub(crate) fn is_allowed_local_origin(origin: &str) -> bool {
+    if origin == "null" {
+        return true;
+    }
+    let Ok(url) = url::Url::parse(origin) else {
+        return false;
+    };
+    if !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || (url.path() != "" && url.path() != "/")
+    {
+        return false;
+    }
+    match url.scheme() {
+        s if s == RESOURCE_SCHEME => url.host_str() == Some("localhost") && url.port().is_none(),
+        "http" => matches!(url.host_str(), Some("localhost" | "127.0.0.1")),
+        _ => false,
+    }
+}
 
 /// Determines if the build is ran in debug mode
 #[allow(dead_code)]
@@ -54,6 +81,13 @@ where
                     .and_then(|accept| accept.to_str().ok())
                     .is_some_and(|accept| accept.split('/').next_back() == Some("json"));
 
+                let allowed_origin = req
+                    .headers()
+                    .get(ORIGIN)
+                    .and_then(|origin| origin.to_str().ok())
+                    .filter(|origin| is_allowed_local_origin(origin))
+                    .and_then(|origin| HeaderValue::from_str(origin).ok());
+
                 let mut response = match f(ctx_clone, req, window_id.window_id()).in_current_span().await {
                     Ok(res) => res,
                     Err(err) => {
@@ -78,9 +112,9 @@ where
                     .headers_mut()
                     .insert("X-Request-Id", HeaderValue::from_str(&id.to_string()).unwrap());
 
-                response
-                    .headers_mut()
-                    .insert(ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
+                if let Some(origin) = allowed_origin {
+                    response.headers_mut().insert(ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+                }
 
                 debug!(status = %response.status(), "Custom proto response");
 
@@ -152,5 +186,20 @@ mod tests {
     #[test]
     fn test_icon() {
         icon();
+    }
+
+    #[test]
+    fn test_is_allowed_local_origin() {
+        assert!(is_allowed_local_origin("ecresource://localhost"));
+        assert!(is_allowed_local_origin("http://localhost:3124"));
+        assert!(is_allowed_local_origin("http://127.0.0.1:3125"));
+        assert!(is_allowed_local_origin("null"));
+
+        assert!(!is_allowed_local_origin("https://evil.com"));
+        assert!(!is_allowed_local_origin("https://evillocalhost"));
+        assert!(!is_allowed_local_origin("http://attacker.localhost"));
+        assert!(!is_allowed_local_origin("https://localhost:3124"));
+        assert!(!is_allowed_local_origin("ecresource://localhost:8080"));
+        assert!(!is_allowed_local_origin("file:///etc/passwd"));
     }
 }

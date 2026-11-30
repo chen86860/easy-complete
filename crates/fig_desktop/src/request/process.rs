@@ -76,6 +76,8 @@ pub async fn run(request: RunProcessRequest, state: &FigtermState) -> RequestRes
 
         // TODO: we can infer shell as above for execute if no executable is provided.
         let mut cmd = Command::new(&request.executable);
+        cmd.stdin(std::process::Stdio::null());
+        cmd.kill_on_drop(true);
 
         if let Some(working_directory) = request.working_directory {
             cmd.current_dir(working_directory);
@@ -95,9 +97,15 @@ pub async fn run(request: RunProcessRequest, state: &FigtermState) -> RequestRes
             };
         }
 
-        let output = cmd
-            .output()
+        let timeout_duration = request
+            .timeout
+            .map(Duration::from)
+            .filter(|d| !d.is_zero())
+            .unwrap_or(Duration::from_secs(10));
+
+        let output = timeout(timeout_duration, cmd.output())
             .await
+            .map_err(|_err| format!("Timed out running command {:?}", request.executable))?
             .map_err(|err| format!("Failed running command {:?}: {err}", request.executable))?;
 
         RequestResult::Ok(Box::new(ServerOriginatedSubMessage::RunProcessResponse(

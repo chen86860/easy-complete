@@ -1,1 +1,6 @@
-export { default } from "./@preset/cli";
+const completionSpec: Fig.Spec = {
+  name: "preset",
+  loadSpec: "@preset/cli",
+};
+
+export default completionSpec;

@@ -122,39 +122,38 @@ const getTitle = (
         ];
       });
     } else {
+      const matchPrefix = (
+        text: string | undefined,
+        prefix: string,
+      ): [string, string] | null => {
+        if (!text || !prefix) return null;
+        if (!text.toLowerCase().startsWith(prefix.toLowerCase())) return null;
+        return [text.slice(0, prefix.length), text.slice(prefix.length)];
+      };
+
       out = nameArray.map((name) => {
-        try {
-          const matches = name?.match(new RegExp(`^(${queryTerm})(.*)`, "i"));
-          if (matches) {
-            return [
-              {
-                id: elementId++,
-                type: "match",
-                highlight: matches[1],
-              },
-              {
-                id: elementId++,
-                type: "text",
-                text: matches[2],
-              },
-            ];
-          }
+        const matches = matchPrefix(name, queryTerm);
+        if (matches) {
           return [
             {
               id: elementId++,
-              type: "text",
-              text: name,
+              type: "match",
+              highlight: matches[0],
             },
-          ];
-        } catch (_err) {
-          return [
             {
               id: elementId++,
               type: "text",
-              text: name,
+              text: matches[1],
             },
           ];
         }
+        return [
+          {
+            id: elementId++,
+            type: "text",
+            text: name,
+          },
+        ];
       });
     }
   } else {
@@ -168,23 +167,30 @@ const getTitle = (
   }
 
   if (commonPrefix && commonPrefix !== "-" && commonPrefix.length > 0) {
+    const matchPrefix = (
+      text: string,
+      prefix: string,
+    ): [string, string] | null => {
+      if (!prefix) return null;
+      if (!text.toLowerCase().startsWith(prefix.toLowerCase())) return null;
+      return [text.slice(0, prefix.length), text.slice(prefix.length)];
+    };
+
     out = out.map((name) => {
       try {
         if (name.length > 0 && name[0].type === "text") {
-          const matches = name[0].text.match(
-            new RegExp(`^(${commonPrefix})(.*)`, "i"),
-          );
+          const matches = matchPrefix(name[0].text, commonPrefix);
           if (matches) {
             return [
               {
                 id: elementId++,
                 type: "prefix",
-                highlight: matches[1],
+                highlight: matches[0],
               },
               {
                 id: elementId++,
                 type: "text",
-                text: matches[2],
+                text: matches[1],
               },
               ...name.slice(1),
             ];
@@ -195,21 +201,20 @@ const getTitle = (
           name[0].type !== "text" &&
           name[1].type === "text"
         ) {
-          const matches = name[1].text.match(
-            new RegExp(`^(${commonPrefix.slice(queryTerm.length)})(.*)`, "i"),
-          );
+          const remainingPrefix = commonPrefix.slice(queryTerm.length);
+          const matches = matchPrefix(name[1].text, remainingPrefix);
           if (matches) {
             return [
               name[0],
               {
                 id: elementId++,
                 type: "prefix",
-                highlight: matches[1],
+                highlight: matches[0],
               },
               {
                 id: elementId++,
                 type: "text",
-                text: matches[2],
+                text: matches[1],
               },
               ...name.slice(2),
             ];

@@ -62,10 +62,10 @@ describe("getScriptSuggestions", () => {
         5000,
       ),
     ).toEqual([
-      { insertValue: "a/", isDangerous: undefined, name: "a/", type: "arg" },
-      { insertValue: "x", isDangerous: undefined, name: "x", type: "arg" },
-      { insertValue: "c/", isDangerous: undefined, name: "c/", type: "arg" },
-      { insertValue: "l", isDangerous: undefined, name: "l", type: "arg" },
+      { isDangerous: undefined, name: "a/", type: "arg" },
+      { isDangerous: undefined, name: "x", type: "arg" },
+      { isDangerous: undefined, name: "c/", type: "arg" },
+      { isDangerous: undefined, name: "l", type: "arg" },
     ]);
   });
 

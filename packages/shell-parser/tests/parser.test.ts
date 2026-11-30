@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { parse } from "../src/parser";
+import { getCommand } from "../src/command";
 
 function parseCommand(command: string): string {
   return JSON.stringify(parse(command), null, "  ");
@@ -91,5 +92,39 @@ describe("parser fixtures", () => {
       const output = outputData.get(caseName);
       expect(parseCommand(input ?? "")).toEqual(output);
     });
+  });
+});
+
+describe("parser edge cases", () => {
+  it("parses empty environment variable assignments without throwing", () => {
+    expect(() => parse("FOO=")).not.toThrow();
+    const cmd = getCommand("FOO= git status", {});
+    expect(cmd?.tokens.map((t) => t.text)).toEqual(["git", "status"]);
+  });
+
+  it("computes absolute subscript indices after earlier assignments", () => {
+    const ast = parse("A=1 B[0]=2");
+    const assignmentList = ast.children[0];
+    expect(assignmentList.children).toHaveLength(2);
+    const second = assignmentList.children[1];
+    expect(second.name.startIndex).toBe(4);
+    expect(second.name.endIndex).toBe(8);
+    expect(second.name.text).toBe("B[0]");
+    if ("name" in second.name) {
+      expect(second.name.name.startIndex).toBe(4);
+      expect(second.name.name.endIndex).toBe(5);
+      expect(second.name.name.text).toBe("B");
+      expect(second.name.children[0].startIndex).toBe(6);
+      expect(second.name.children[0].endIndex).toBe(7);
+      expect(second.name.children[0].text).toBe("0");
+    }
+  });
+
+  it("does not crash when command name matches Object.prototype keys", () => {
+    const cmd = getCommand("toString foo", {});
+    expect(cmd?.tokens.map((t) => t.text)).toEqual(["toString", "foo"]);
+
+    const ctorCmd = getCommand("constructor bar", {});
+    expect(ctorCmd?.tokens.map((t) => t.text)).toEqual(["constructor", "bar"]);
   });
 });

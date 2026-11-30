@@ -368,7 +368,7 @@ fn figterm_main(command: Option<&[String]>) -> Result<()> {
     let runtime_result = runtime.block_on(async {
         terminal.set_raw_mode()?;
 
-        let (main_loop_tx, main_loop_rx) = flume::bounded::<MainLoopEvent>(16);
+        let (main_loop_tx, main_loop_rx) = flume::unbounded::<MainLoopEvent>();
 
         // Spawn thread to handle figterm ipc
         let incoming_receiver = spawn_figterm_ipc(&session_id).await?;

@@ -91,8 +91,13 @@ pub async fn start_local_ipc(
     tokio::fs::remove_file(&socket_path).await.ok();
 
     let listener = UnixListener::bind(&socket_path)?;
+    fig_ipc::set_socket_permissions(&socket_path)?;
 
     while let Ok((stream, _)) = listener.accept().await {
+        if !fig_ipc::is_same_user_peer(&stream) {
+            warn!("Rejected local IPC connection from different user");
+            continue;
+        }
         tokio::spawn(handle_local_ipc(
             BufferedUnixStream::new(stream),
             platform_state.clone(),

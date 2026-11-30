@@ -129,7 +129,7 @@ describe("createArgState", () => {
     const baseArgs: Internal.Arg[] = [{ generators }];
     const state = createArgState(baseArgs);
     expect(state.args![0].generators).toEqual([
-      Object.assign(filepaths, { filterTemplateSuggestions }),
+      { ...filepaths, filterTemplateSuggestions },
       { script: ["foo"] },
     ]);
   });
@@ -775,5 +775,43 @@ describe("parseArguments", () => {
 
   afterEach(() => {
     (loadSubcommandCached as Mock).mockRestore();
+  });
+
+  it("does not mutate shared filepaths/folders singletons when filterTemplateSuggestions is set", () => {
+    const customFilter = (paths: Fig.TemplateSuggestion[]) => paths.slice(0, 1);
+    const originalFilepathsFilter = filepaths.filterTemplateSuggestions;
+    const originalFoldersFilter = folders.filterTemplateSuggestions;
+
+    const fileArgState = createArgState([
+      {
+        name: "file",
+        generators: [
+          {
+            template: "filepaths",
+            filterTemplateSuggestions: customFilter,
+          },
+        ],
+      } as Internal.Arg,
+    ]);
+    const folderArgState = createArgState([
+      {
+        name: "dir",
+        generators: [
+          {
+            template: "folders",
+            filterTemplateSuggestions: customFilter,
+          },
+        ],
+      } as Internal.Arg,
+    ]);
+
+    expect(fileArgState.args?.[0].generators[0].filterTemplateSuggestions).toBe(
+      customFilter,
+    );
+    expect(
+      folderArgState.args?.[0].generators[0].filterTemplateSuggestions,
+    ).toBe(customFilter);
+    expect(filepaths.filterTemplateSuggestions).toBe(originalFilepathsFilter);
+    expect(folders.filterTemplateSuggestions).toBe(originalFoldersFilter);
   });
 });

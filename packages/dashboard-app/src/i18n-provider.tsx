@@ -51,11 +51,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     localePreference === "system" ? systemLocale : localePreference;
 
   useEffect(() => {
+    let active = true;
     let unsubscribe: (() => void) | undefined;
 
     const sync = () => {
       Settings.current()
         .then((settings: Record<string, unknown>) => {
+          if (!active) return;
           const stored = settings[SETTINGS.DASHBOARD_LANGUAGE];
           const preference = isLocalePreference(stored) ? stored : "system";
           setPreference(preference);
@@ -67,15 +69,22 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     sync();
     Settings.didChange
       .subscribe(() => {
-        sync();
+        if (active) sync();
         return { unsubscribe: false };
       })
       ?.then((subscription) => {
-        unsubscribe = subscription.unsubscribe;
+        if (!active) {
+          subscription.unsubscribe();
+        } else {
+          unsubscribe = subscription.unsubscribe;
+        }
       })
       .catch(() => {});
 
-    return () => unsubscribe?.();
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, []);
 
   useEffect(() => {

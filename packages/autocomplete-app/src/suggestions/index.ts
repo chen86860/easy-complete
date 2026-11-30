@@ -232,7 +232,7 @@ export const getAllSuggestions = (
 
   const lastAnnotation = annotations[annotations.length - 1];
   const isInOptionChain =
-    lastAnnotation.type === TokenType.Composite &&
+    lastAnnotation?.type === TokenType.Composite &&
     lastAnnotation.subtokens[lastAnnotation.subtokens.length - 1]?.type ===
       TokenType.Option;
 
@@ -483,7 +483,7 @@ export const filterSuggestions = (
         });
         autoExecuteAdded = true;
       }
-      if (queryTerm === exactMatchQueryTerm) {
+      if (exactNameMatch === exactMatchQueryTerm) {
         caseSensitiveMatchArr.push(...suggestionsToAdd);
       } else {
         nonCaseSensitiveMatchArr.push(...suggestionsToAdd);

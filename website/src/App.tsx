@@ -356,7 +356,7 @@ export function App({
                 return t.slug ? (
                   <a
                     key={t.name}
-                    href={`/terminals/${t.slug}`}
+                    href={`${t.zhGuide ? prefix : ""}/terminals/${t.slug}`}
                     className={chipClass}
                     title={copy.terminalGuideTitle(t.name)}
                   >
@@ -545,7 +545,7 @@ export function App({
               Easy Complete
             </span>
             <span className="inline-flex flex-wrap items-center gap-4">
-              <SiteFooterLinks locale={locale} />
+              <SiteFooterLinks locale={locale} hrefs={hrefs} />
             </span>
           </div>
         </section>

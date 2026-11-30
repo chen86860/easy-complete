@@ -56,6 +56,9 @@ pub enum FigMessageComponent {
     Body,
 }
 
+/// Maximum accepted IPC frame payload size (16 MiB) to prevent OOM DoS from corrupted or malicious lengths.
+pub const MAX_MESSAGE_SIZE: usize = 16 * 1024 * 1024;
+
 #[derive(Debug, Error)]
 pub enum FigMessageParseError {
     /// The missing component and the needed bytes
@@ -65,6 +68,8 @@ pub enum FigMessageParseError {
     InvalidHeader(String, String),
     #[error("invalid message type")]
     InvalidMessageType([u8; 8]),
+    #[error("message size {size} exceeds maximum allowed {max}")]
+    MessageTooLarge { size: usize, max: usize },
     #[error("failed to convert int: {0}")]
     TryFromInt(#[from] TryFromIntError),
     #[error(transparent)]
@@ -156,6 +161,12 @@ impl FigMessage {
         }
 
         let len: usize = src.get_u64().try_into()?;
+        if len > MAX_MESSAGE_SIZE {
+            return Err(FigMessageParseError::MessageTooLarge {
+                size: len,
+                max: MAX_MESSAGE_SIZE,
+            });
+        }
 
         if src.remaining() < len {
             return Err(FigMessageParseError::Incomplete(
@@ -244,5 +255,15 @@ mod tests {
         assert_eq!(len, encoded.len());
         let decoded: local::LocalMessage = parsed.decode().unwrap();
         assert_eq!(message, decoded);
+    }
+
+    #[test]
+    fn rejects_oversized_frame_without_allocating() {
+        let mut frame = Vec::new();
+        frame.extend_from_slice(b"\x1b@fig-pbuf");
+        frame.extend_from_slice(&((MAX_MESSAGE_SIZE as u64) + 1).to_be_bytes());
+        let mut cursor = std::io::Cursor::new(&frame);
+        let err = FigMessage::parse(&mut cursor).unwrap_err();
+        assert!(matches!(err, FigMessageParseError::MessageTooLarge { .. }));
     }
 }

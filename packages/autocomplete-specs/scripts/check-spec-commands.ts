@@ -34,6 +34,7 @@ const SHELLS = new Set(["sh", "bash", "zsh", "dash", "fish"]);
 // Commands that run the command named in their arguments, with the options that take a
 // separate operand.
 const WRAPPERS: Record<string, Set<string>> = {
+  command: new Set(["-p", "-v", "-V"]),
   env: new Set(["-u", "--unset", "-C", "--chdir"]),
   xargs: new Set(["-I", "-n", "-P", "-d", "-L", "-s", "-E", "-a"]),
   nohup: new Set(),
@@ -409,7 +410,12 @@ function checkFile(source: ts.SourceFile, checker: ts.TypeChecker): Finding[] {
 
   const checkCommand = (node: ts.Node, { words, complete }: Argv): void => {
     const [program, ...args] = words;
-    if (program === undefined) return;
+    if (program === undefined) {
+      if (words.length > 0) {
+        report(node, "denied-command", "runs a command whose name is not constant");
+      }
+      return;
+    }
     const name = basename(program);
 
     // `-c script`, possibly combined with other flags (`-lc`).
@@ -419,6 +425,8 @@ function checkFile(source: ts.SourceFile, checker: ts.TypeChecker): Finding[] {
         checkShellScript(node, args[flag + 1]);
       } else if (!complete || args.includes(undefined)) {
         report(node, "shell-interpolation", `runs \`${name}\` with arguments that are not constant`);
+      } else if (args.every((arg) => arg !== undefined && arg.startsWith("-"))) {
+        report(node, "shell-interpolation", `runs \`${name}\` reading commands from stdin`);
       }
       return;
     }
@@ -528,7 +536,9 @@ function checkFile(source: ts.SourceFile, checker: ts.TypeChecker): Finding[] {
 
   const isScriptName = (name: ts.PropertyName) => propertyName(name) === "script";
 
-  // The function the runtime passes as the second argument of `custom`, under any name.
+  const EXECUTOR_HOOK_NAMES = new Set(["custom", "generateSpec", "loadSpec", "getVersionCommand"]);
+
+  // The function the runtime passes as the second argument of `custom` / `generateSpec` / `loadSpec` / `getVersionCommand`.
   const isCustomExecutor = (callee: ts.Expression): boolean => {
     const [node] = unwrap(callee, new Set());
     if (!ts.isIdentifier(node)) return false;
@@ -536,11 +546,11 @@ function checkFile(source: ts.SourceFile, checker: ts.TypeChecker): Finding[] {
     if (!decl || !ts.isParameter(decl)) return false;
     const fn = decl.parent;
     if (fn.parameters.indexOf(decl) !== 1) return false;
-    if (ts.isMethodDeclaration(fn)) return propertyName(fn.name) === "custom";
+    if (ts.isMethodDeclaration(fn)) return EXECUTOR_HOOK_NAMES.has(propertyName(fn.name) ?? "");
     return (
       (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) &&
       ts.isPropertyAssignment(fn.parent) &&
-      propertyName(fn.parent.name) === "custom"
+      EXECUTOR_HOOK_NAMES.has(propertyName(fn.parent.name) ?? "")
     );
   };
 

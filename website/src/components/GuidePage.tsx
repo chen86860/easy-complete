@@ -79,7 +79,7 @@ export function GuidePage({
         <article>{children}</article>
       </main>
 
-      <SiteFooter locale={locale} />
+      <SiteFooter locale={locale} hrefs={hrefs} />
     </div>
   );
 }

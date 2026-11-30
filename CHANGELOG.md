@@ -2,7 +2,7 @@
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
-## Unreleased
+## v2.10.0 - 2026-11-30
 
 - new: a command without built-in completions gets its subcommands and options from its own `--help`, read once per installed version. Only compiled programs and Python, Node or Ruby scripts are run, never macOS system tools. Turn it off with "Learn Commands From Their Help" in Settings › Autocomplete (#280)
 - new: completions for `ghostty`, `ffprobe`, `diskutil`, `hdiutil`, `git lfs` and `sv` (the Svelte CLI). Themes, fonts, codecs, disks and attached images come from your Mac, and the commands that erase or overwrite disks are marked as dangerous (#337–#342, thanks @kitschpatrol)

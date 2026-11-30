@@ -609,6 +609,11 @@ fn parse_subcommand(words: &[&str], line: &str) -> Option<Subcommand> {
 /// fastboot: `flash PARTITION [FILENAME] Flash given partition…`, or `boot KERNEL [RAMDISK]`
 /// with its description on the lines below: the command, its placeholders, then the text,
 /// with no wide gap between them.
+fn advance_past<'a>(haystack: &'a str, needle: &str) -> &'a str {
+    let start = needle.as_ptr() as usize - haystack.as_ptr() as usize;
+    haystack.get(start + needle.len()..).unwrap_or("").trim_start()
+}
+
 fn parse_usage_entry(words: &[&str], line: &str) -> Option<Subcommand> {
     let mut rest = line;
     let name = tokens(line).first().copied()?;
@@ -616,13 +621,13 @@ fn parse_usage_entry(words: &[&str], line: &str) -> Option<Subcommand> {
     if !is_subcommand_name(name) || name.chars().any(|c| c.is_uppercase()) || words.last() == Some(&name) {
         return None;
     }
-    rest = rest[name.len()..].trim_start();
+    rest = advance_past(rest, name);
     let mut placeholders = 0;
     while let Some(token) = tokens(rest).first().copied()
         && is_placeholder(token)
     {
         placeholders += 1;
-        rest = rest[token.len()..].trim_start();
+        rest = advance_past(rest, token);
     }
     if placeholders == 0 && !rest.is_empty() {
         return None;

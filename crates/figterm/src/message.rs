@@ -153,7 +153,7 @@ pub async fn process_figterm_request(
                     && buffer.ne(insertion_buffer)
                 {
                     if buffer.starts_with(insertion_buffer) {
-                        if let Some(len_diff) = buffer.len().checked_sub(insertion_buffer.len()) {
+                        if let Some(len_diff) = buffer.chars().count().checked_sub(insertion_buffer.chars().count()) {
                             insertion_string.extend(std::iter::repeat_n('\x08', len_diff));
                         }
                     } else if insertion_buffer.starts_with(&buffer) {

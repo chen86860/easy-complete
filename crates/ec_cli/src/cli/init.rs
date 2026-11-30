@@ -52,13 +52,26 @@ enum GuardAssignment {
     AfterSourcing,
 }
 
+fn escape_double_quoted(shell: &Shell, value: &str) -> String {
+    match shell {
+        Shell::Bash | Shell::Zsh => value
+            .replace('\\', r"\\")
+            .replace('"', r#"\""#)
+            .replace('$', r"\$")
+            .replace('`', r"\`"),
+        Shell::Fish => value.replace('\\', r"\\").replace('"', r#"\""#).replace('$', r"\$"),
+        Shell::Nu => value.replace('\\', r"\\").replace('"', r#"\""#),
+    }
+}
+
 fn assign_shell_variable(shell: &Shell, name: impl Display, value: impl Display, exported: bool) -> String {
+    let escaped = escape_double_quoted(shell, &value.to_string());
     match (shell, exported) {
-        (Shell::Bash | Shell::Zsh, false) => format!("{name}=\"{value}\""),
-        (Shell::Bash | Shell::Zsh, true) => format!("export {name}=\"{value}\""),
-        (Shell::Fish, false) => format!("set -g {name} \"{value}\""),
-        (Shell::Fish, true) => format!("set -gx {name} \"{value}\""),
-        (Shell::Nu, _) => format!("let-env {name} = \"{value}\";"),
+        (Shell::Bash | Shell::Zsh, false) => format!("{name}=\"{escaped}\""),
+        (Shell::Bash | Shell::Zsh, true) => format!("export {name}=\"{escaped}\""),
+        (Shell::Fish, false) => format!("set -g {name} \"{escaped}\""),
+        (Shell::Fish, true) => format!("set -gx {name} \"{escaped}\""),
+        (Shell::Nu, _) => format!("let-env {name} = \"{escaped}\";"),
     }
 }
 
@@ -208,6 +221,7 @@ fn init_source(shell: &Shell, when: &When, rcfile: &Option<String>, prompt: Post
                 // We source both the old and new location of these integrations.
                 // In theory, they shouldn't both exist since they come with the app bundle itself.
                 // As of writing, the bash path change isn't live, but we source it anyway.
+                let bundle = bundle.replace('\'', r#"'\''"#);
                 match shell {
                     Shell::Bash => Some(formatdoc! {"
                         [ -f '{bundle}/Contents/plugins/terminal/jediterm-bash.in' ] && source '{bundle}/Contents/plugins/terminal/jediterm-bash.in'

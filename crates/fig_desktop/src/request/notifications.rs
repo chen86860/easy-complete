@@ -10,7 +10,9 @@ pub async fn handle_request(
     message_id: i64,
     state: &WebviewNotificationsState,
 ) -> RequestResult {
-    let notification_type = NotificationType::try_from(request.r#type.unwrap()).unwrap();
+    let raw_type = request.r#type.ok_or("Missing notification type")?;
+    let notification_type =
+        NotificationType::try_from(raw_type).map_err(|_err| format!("Unknown notification type: {raw_type}"))?;
 
     if request.subscribe.unwrap_or(true) {
         subscribe(window_id, message_id, notification_type, state)

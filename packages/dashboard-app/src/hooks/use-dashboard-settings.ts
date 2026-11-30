@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Settings } from "@easy-complete/api-bindings";
 import { SETTINGS } from "@easy-complete/api-bindings-wrappers";
 import type { SettingsMap } from "../types";
+import { settingValuesEqual } from "../utils/setting-values-equal";
 
 export function useDashboardSettings() {
   const [settings, setSettings] = useState<SettingsMap>({});
@@ -14,20 +15,23 @@ export function useDashboardSettings() {
   const pendingWrites = useRef(0);
 
   useEffect(() => {
+    let active = true;
+
     Settings.current()
-      .then((nextSettings: Record<string, unknown>) =>
-        setSettings(nextSettings as SettingsMap),
-      )
+      .then((nextSettings: Record<string, unknown>) => {
+        if (active) setSettings(nextSettings as SettingsMap);
+      })
       .catch(() => {});
 
     let unsubscribe: (() => void) | undefined;
     Settings.didChange
       .subscribe(() => {
-        if (pendingWrites.current > 0) return { unsubscribe: false };
+        if (!active || pendingWrites.current > 0) return { unsubscribe: false };
         const version = writeVersion.current;
         Settings.current()
           .then((nextSettings: Record<string, unknown>) => {
             if (
+              active &&
               pendingWrites.current === 0 &&
               version === writeVersion.current
             ) {
@@ -38,11 +42,19 @@ export function useDashboardSettings() {
         return { unsubscribe: false };
       })
       ?.then((subscription) => {
-        unsubscribe = subscription.unsubscribe;
+        if (!active) {
+          subscription.unsubscribe();
+        } else {
+          unsubscribe = subscription.unsubscribe;
+        }
       })
       .catch(() => {});
 
-    return () => unsubscribe?.();
+    return () => {
+      active = false;
+      if (savingTimer.current) clearTimeout(savingTimer.current);
+      unsubscribe?.();
+    };
   }, []);
 
   const set = async (key: SETTINGS, value: unknown) => {
@@ -71,7 +83,7 @@ export function useDashboardSettings() {
       if (
         value !== null &&
         value !== undefined &&
-        nextSettings[key] !== value
+        !settingValuesEqual(nextSettings[key], value)
       ) {
         throw new Error(`Setting ${key} did not persist`);
       }

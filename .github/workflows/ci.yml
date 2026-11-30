@@ -254,11 +254,17 @@ jobs:
       - name: Build packages
         run: pnpm build
 
+      - name: Check generated api-bindings are up to date
+        run: git diff --exit-code packages/api-bindings/src/requests.ts
+
       # The bundle build-app.sh generates on every build. Run it here so a spec that breaks
-      # the bundle, or references an icon that cannot be fetched, fails the pull request
-      # instead of the release. Reuses the build above through turbo.
+      # the bundle, or references an icon that cannot be fetched or was not committed, fails
+      # the pull request instead of the release. Reuses the build above through turbo.
       - name: Bundle specs
-        run: EC_SPEC_SKIP=1 node scripts/sync-bundled-specs.mjs
+        run: EC_SPEC_SKIP=1 SPEC_ICONS_OFFLINE=1 node scripts/sync-bundled-specs.mjs
+
+      - name: Lint shell scripts
+        run: shellcheck -S warning scripts/*.sh
 
       - name: Lint packages
         run: pnpm lint

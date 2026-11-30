@@ -117,7 +117,7 @@ const responseTypes = getSubmessageTypes("ServerOriginatedMessage").filter(
 );
 
 const [requestsWithMatchingResponses, otherRequests] = requestTypes
-  .filter((request) => request !== "notificationRequest")
+  .filter((request) => request !== "NotificationRequest")
   .reduce(
     (result, request) => {
       const [matchingResponse, other] = result;

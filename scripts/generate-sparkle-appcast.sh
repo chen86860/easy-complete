@@ -30,7 +30,7 @@ SPARKLE_ROOT="${REPO_DIR}/build/sparkle/${SPARKLE_VERSION}"
 
 mkdir -p "$APPCAST_DIR"
 
-VERSION="${SPARKLE_BUNDLE_VERSION:-$(cargo metadata --no-deps --format-version 1 | python3 -c "import sys,json; print(json.load(sys.stdin)['packages'][0]['version'])" 2>/dev/null || echo "")}"
+VERSION="${SPARKLE_BUNDLE_VERSION:-$(cargo metadata --no-deps --format-version 1 | python3 -c "import sys,json; print(next(p['version'] for p in json.load(sys.stdin)['packages'] if p['name'] == 'fig_desktop'))" 2>/dev/null || echo "")}"
 if [ -z "$VERSION" ]; then
   echo "error: SPARKLE_BUNDLE_VERSION is required when Cargo metadata is unavailable" >&2
   exit 1

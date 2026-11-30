@@ -67,9 +67,17 @@ fn download_protoc_unix(protoc_version: &str, tmp_folder: &tempfile::TempDir) {
         .arg(tmp_folder.path().join("protoc.zip"));
     assert!(download_command.spawn().unwrap().wait().unwrap().success());
 
-    let mut checksum_command = Command::new("sha256sum");
-    checksum_command.arg(tmp_folder.path().join("protoc.zip"));
-    let checksum_output = checksum_command.output().unwrap();
+    let zip_path = tmp_folder.path().join("protoc.zip");
+    let checksum_output = if Command::new("shasum").arg("--version").output().is_ok() {
+        Command::new("shasum")
+            .args(["-a", "256"])
+            .arg(&zip_path)
+            .output()
+            .unwrap()
+    } else {
+        Command::new("sha256sum").arg(&zip_path).output().unwrap()
+    };
+    assert!(checksum_output.status.success());
     let checksum_output = String::from_utf8(checksum_output.stdout).unwrap();
 
     eprintln!("checksum: {checksum_output:?}");

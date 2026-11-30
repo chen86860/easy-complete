@@ -21,6 +21,7 @@
     "build": "rm -rf dist && buf generate && tsc",
     "lint": "buf lint && (buf format --exit-code > /dev/null || (echo 'Run `buf format -w`' && exit 1))",
     "lint:fix": "buf format -w",
+    "format": "buf format -w",
     "clean": "rm -rf dist"
   },
   "dependencies": {

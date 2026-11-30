@@ -35,8 +35,6 @@ import {
   InstallRequest,
   InstallRequestSchema,
   InstallResponse,
-  NotificationRequest,
-  NotificationRequestSchema,
   OnboardingRequest,
   OnboardingRequestSchema,
   OpenInExternalApplicationRequest,
@@ -430,35 +428,6 @@ export async function sendWriteFileRequest(
             reject(
               Error(
                 `Invalid response '${response?.case}' for 'WriteFileRequest'`,
-              ),
-            );
-        }
-      },
-    );
-  });
-}
-
-export async function sendNotificationRequest(
-  request: Omit<NotificationRequest, "$typeName" | "$unknown">,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    sendMessage(
-      {
-        case: "notificationRequest",
-        value: create(NotificationRequestSchema, request),
-      },
-      (response) => {
-        switch (response?.case) {
-          case "success":
-            resolve();
-            break;
-          case "error":
-            reject(Error(response.value));
-            break;
-          default:
-            reject(
-              Error(
-                `Invalid response '${response?.case}' for 'NotificationRequest'`,
               ),
             );
         }

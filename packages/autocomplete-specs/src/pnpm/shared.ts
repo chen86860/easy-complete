@@ -101,6 +101,7 @@ export const generatePnpmSpec: Fig.Subcommand["generateSpec"] = async (
   }
 
   const packages = postProcess(
+    // spec-check-allow denied-command: runs the constant read-only command from dependenciesGenerator
     (
       await executeShellCommand({
         command: script[0],

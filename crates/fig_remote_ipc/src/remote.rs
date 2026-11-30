@@ -41,9 +41,14 @@ pub async fn start_remote_ipc(
 
     tokio::fs::remove_file(&socket_path).await.ok();
 
-    let listener = UnixListener::bind(socket_path)?;
+    let listener = UnixListener::bind(&socket_path)?;
+    fig_ipc::set_socket_permissions(&socket_path)?;
 
     while let Ok((stream, _)) = listener.accept().await {
+        if !fig_ipc::is_same_user_peer(&stream) {
+            warn!("Rejected remote IPC connection from different user");
+            continue;
+        }
         tokio::spawn(handle_remote_ipc(stream, figterm_state.clone(), hook.clone()));
     }
 
@@ -72,7 +77,7 @@ pub async fn handle_remote_ipc(
     let ping_task = tokio::spawn(send_pings(clientbound_tx.clone(), on_close_tx.subscribe()));
 
     let mut initialized = false;
-    let session_id = Uuid::new_v4();
+    let mut session_id = Uuid::new_v4();
 
     let mut reader = BufferedReader::new(reader);
     loop {
@@ -86,39 +91,33 @@ pub async fn handle_remote_ipc(
                     trace!(?message, "Received remote message");
                     if let Some(response) = match message.packet {
                         Some(hostbound::Packet::Handshake(handshake)) => {
+                            let requested_id = Uuid::parse_str(&handshake.id).unwrap_or(session_id);
                             let result = if initialized {
                                 // maybe they missed our response, but they should've been listening harder
                                 Some(clientbound::Packet::HandshakeResponse(HandshakeResponse {
                                     success: false,
                                 }))
-                            } else if let Some(success) = figterm_state.with_update(session_id, |session| {
+                            } else if let Some(success) = figterm_state.with_update(requested_id, |session| {
                                 if session.secret == handshake.secret {
                                     initialized = true;
+                                    session_id = requested_id;
                                     session.writer = Some(clientbound_tx.clone());
                                     session.dead_since = None;
                                     session.on_close_tx = on_close_tx.clone();
-                                    debug!(
-                                        "Client auth for {} accepted because of secret match ({} = {})",
-                                        handshake.id, session.secret, handshake.secret
-                                    );
+                                    debug!("Client auth for {} accepted (secret matched)", handshake.id);
                                     true
                                 } else {
-                                    debug!(
-                                        "Client auth for {} rejected because of secret mismatch ({} =/= {})",
-                                        handshake.id, session.secret, handshake.secret
-                                    );
+                                    debug!("Client auth for {} rejected (secret mismatch)", handshake.id);
                                     false
                                 }
                             }) {
                                 Some(clientbound::Packet::HandshakeResponse(HandshakeResponse { success }))
                             } else {
                                 initialized = true;
+                                session_id = requested_id;
                                 let (command_tx, command_rx) = flume::unbounded();
                                 tokio::spawn(handle_commands(command_rx, figterm_state.clone(), session_id));
-                                debug!(
-                                    "Client auth for {} accepted because of new id with secret {}",
-                                    handshake.id, handshake.secret
-                                );
+                                debug!("Client auth for {} accepted (new session)", handshake.id);
                                 figterm_state.insert(FigtermSession {
                                     id: session_id,
                                     secret: handshake.secret.clone(),
@@ -167,13 +166,7 @@ pub async fn handle_remote_ipc(
                             result
                         },
                         Some(hostbound::Packet::Request(hostbound::Request { request: Some(request), nonce })) => {
-                            if matches!(
-                                request,
-                                hostbound::request::Request::EditBuffer(_)
-                                | hostbound::request::Request::Prompt(_)
-                                | hostbound::request::Request::PreExec(_)
-                                | hostbound::request::Request::InterceptedKey(_)
-                            ) && !initialized {
+                            if !initialized {
                                 debug!("Client tried to send remote hook without auth");
                                 Some(clientbound::Packet::HandshakeResponse(HandshakeResponse {
                                     success: false,

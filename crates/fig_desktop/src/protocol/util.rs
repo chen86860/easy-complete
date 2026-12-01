@@ -28,7 +28,7 @@ pub fn res_500(err: impl Error) -> Result<Response<Cow<'static, [u8]>>> {
 }
 
 pub fn parse_hex_rgb(s: &str) -> Option<Rgb<u8>> {
-    if s.len() != 6 {
+    if s.len() != 6 || !s.is_ascii() {
         return None;
     }
     let radix = 16;
@@ -58,6 +58,7 @@ mod tests {
         assert_eq!(parse_hex_rgb("00000"), None);
         assert_eq!(parse_hex_rgb("0000000"), None);
         assert_eq!(parse_hex_rgb("00000g"), None);
+        assert_eq!(parse_hex_rgb("你好"), None);
     }
 
     #[test]

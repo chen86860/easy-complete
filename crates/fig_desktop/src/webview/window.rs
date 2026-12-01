@@ -408,9 +408,13 @@ impl WindowState {
                 }
             },
             WindowEvent::NavigateAbsolute { url } => {
-                self.webview
-                    .evaluate_script(&format!("window.location.href = '{url}';"))
-                    .unwrap();
+                let serialized_url = serde_json::json!(url);
+                if let Err(err) = self
+                    .webview
+                    .evaluate_script(&format!("window.location.href = {serialized_url};"))
+                {
+                    warn!(%err, "Failed to navigate window");
+                }
                 *self.url.lock() = url;
             },
             WindowEvent::NavigateRelative { path } => {
@@ -429,10 +433,14 @@ impl WindowState {
                 );
             },
             WindowEvent::NavigateForward => {
-                self.webview.evaluate_script("window.history.forward();").unwrap();
+                if let Err(err) = self.webview.evaluate_script("window.history.forward();") {
+                    warn!(%err, "Failed to navigate forward");
+                }
             },
             WindowEvent::NavigateBack => {
-                self.webview.evaluate_script("window.history.back();").unwrap();
+                if let Err(err) = self.webview.evaluate_script("window.history.back();") {
+                    warn!(%err, "Failed to navigate back");
+                }
             },
             WindowEvent::Event { event_name, payload } => {
                 self.notification(
@@ -451,17 +459,17 @@ impl WindowState {
 
                 let url = serde_json::json!(self.url.lock().clone());
 
-                self.webview
-                    .evaluate_script(&format!(
-                        "if (window.location.href === 'about:blank') {{\
-                            console.log('Reloading window to', {url});\
-                            window.location.href = {url};\
-                        }} else {{\
-                            console.log('Reloading window');\
-                            window.location.reload();\
-                        }}"
-                    ))
-                    .unwrap();
+                if let Err(err) = self.webview.evaluate_script(&format!(
+                    "if (window.location.href === 'about:blank') {{\
+                        console.log('Reloading window to', {url});\
+                        window.location.href = {url};\
+                    }} else {{\
+                        console.log('Reloading window');\
+                        window.location.reload();\
+                    }}"
+                )) {
+                    warn!(%err, "Failed to reload window");
+                }
             },
             WindowEvent::Emit { event_name, payload } => {
                 self.emit(event_name, payload);
@@ -481,20 +489,21 @@ impl WindowState {
                 // to set the css background root color to see the window
                 cfg_if::cfg_if! {
                     if #[cfg(target_os = "macos")] {
-                        self.webview
-                            .evaluate_script(if debug_mode {
-                                "document.querySelector(':root').style.setProperty('background-color', 'red');"
-                            } else {
-                                "document.querySelector(':root').style.removeProperty('background-color');"
-                            })
-                            .unwrap();
+                        if let Err(err) = self.webview.evaluate_script(if debug_mode {
+                            "document.querySelector(':root').style.setProperty('background-color', 'red');"
+                        } else {
+                            "document.querySelector(':root').style.removeProperty('background-color');"
+                        }) {
+                            warn!(%err, "Failed to toggle debug mode background");
+                        }
                     } else {
-                        self.webview
-                            .set_background_color(if debug_mode {
-                                (0xff, 0, 0, 0xff)
-                            } else {
-                                (0, 0, 0, 0) }
-                            ).unwrap();
+                        if let Err(err) = self.webview.set_background_color(if debug_mode {
+                            (0xff, 0, 0, 0xff)
+                        } else {
+                            (0, 0, 0, 0)
+                        }) {
+                            warn!(%err, "Failed to set background color");
+                        }
                     }
 
                 }
@@ -519,18 +528,20 @@ impl WindowState {
                 }
             },
             WindowEvent::EvalScript(script) => {
-                self.webview.evaluate_script(&script).unwrap();
+                if let Err(err) = self.webview.evaluate_script(&script) {
+                    warn!(%err, "Failed to evaluate script");
+                }
             },
         }
     }
 
     pub fn emit(&self, event_name: impl Display, payload: impl Into<serde_json::Value>) {
         let payload = payload.into();
-        self.webview
-            .evaluate_script(&format!(
-                "document.dispatchEvent(new CustomEvent('{event_name}', {{'detail': {payload}}}));"
-            ))
-            .unwrap();
+        if let Err(err) = self.webview.evaluate_script(&format!(
+            "document.dispatchEvent(new CustomEvent('{event_name}', {{'detail': {payload}}}));"
+        )) {
+            warn!(%err, %event_name, "Failed to emit webview event");
+        }
     }
 
     pub fn notification(
@@ -565,9 +576,12 @@ impl WindowState {
     }
 
     pub fn set_enabled(&self, enabled: bool) {
-        self.webview
+        if let Err(err) = self
+            .webview
             .evaluate_script(format!("window.fig.enabled = {enabled};").as_str())
-            .unwrap();
+        {
+            warn!(%err, "Failed to update window.fig.enabled");
+        }
         self.enabled.store(enabled, std::sync::atomic::Ordering::SeqCst);
     }
 

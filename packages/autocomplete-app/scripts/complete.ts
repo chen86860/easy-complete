@@ -285,7 +285,9 @@ const context: Fig.ShellContext = {
 const start = performance.now();
 const result = await parseArguments(command, context).catch((err) => {
   if (err instanceof MissingSpecError) {
-    console.log(`No spec for ${command.tokens[0]?.text}, and no --help to read`);
+    console.log(
+      `No spec for ${command.tokens[0]?.text}, and no --help to read`,
+    );
     process.exit(0);
   }
   throw err;

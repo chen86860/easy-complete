@@ -11,39 +11,25 @@ pub mod util;
 use std::fmt::Debug;
 use std::mem::size_of;
 use std::num::TryFromIntError;
-use std::sync::LazyLock;
 
 use bytes::{Buf, Bytes, BytesMut};
 pub use prost;
 use prost::{DecodeError, Message};
-use prost_reflect::DescriptorPool;
-pub use prost_reflect::{DynamicMessage, ReflectMessage};
-use serde::Serialize;
 use thiserror::Error;
 
 pub mod remote {
     pub use crate::proto::remote::*;
 }
 
-// This is not used explicitly, but it must be here for the derive
-// impls on the protos for dynamic message
-static DESCRIPTOR_POOL: LazyLock<DescriptorPool> = LazyLock::new(|| {
-    DescriptorPool::decode(include_bytes!(concat!(env!("OUT_DIR"), "/file_descriptor_set.bin")).as_ref()).unwrap()
-});
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FigMessageType {
     Protobuf,
-    Json,
-    MessagePack,
 }
 
 impl FigMessageType {
     pub const fn header(&self) -> &'static [u8] {
         match self {
             FigMessageType::Protobuf => b"fig-pbuf",
-            FigMessageType::Json => b"fig-json",
-            FigMessageType::MessagePack => b"fig-mpak",
         }
     }
 }
@@ -55,10 +41,8 @@ impl FigMessageType {
 ///   - The header `\x1b@`
 ///   - The type of the message (must be 8 bytes)
 ///     - `fig-pbuf` - Protocol Buffer
-///     - `fig-json` - Json
-///     - `fig-mpak` - MessagePack
 ///   - The length of the remainder of the message encoded as a big endian u64
-///   - The message, encoded as protobuf, json-protobuf, or messagepack-protobuf
+///   - The message, encoded as protobuf
 #[derive(Debug, Clone)]
 pub struct FigMessage {
     pub inner: Bytes,
@@ -72,6 +56,9 @@ pub enum FigMessageComponent {
     Body,
 }
 
+/// Maximum accepted IPC frame payload size (16 MiB) to prevent OOM DoS from corrupted or malicious lengths.
+pub const MAX_MESSAGE_SIZE: usize = 16 * 1024 * 1024;
+
 #[derive(Debug, Error)]
 pub enum FigMessageParseError {
     /// The missing component and the needed bytes
@@ -81,6 +68,8 @@ pub enum FigMessageParseError {
     InvalidHeader(String, String),
     #[error("invalid message type")]
     InvalidMessageType([u8; 8]),
+    #[error("message size {size} exceeds maximum allowed {max}")]
+    MessageTooLarge { size: usize, max: usize },
     #[error("failed to convert int: {0}")]
     TryFromInt(#[from] TryFromIntError),
     #[error(transparent)]
@@ -93,10 +82,6 @@ pub enum FigMessageDecodeError {
     NameNotValid(String),
     #[error(transparent)]
     ProstDecode(#[from] DecodeError),
-    #[error(transparent)]
-    JsonDecode(#[from] serde_json::Error),
-    #[error(transparent)]
-    RmpDecode(#[from] rmp_serde::decode::Error),
 }
 
 #[derive(Debug, Error)]
@@ -104,22 +89,10 @@ pub enum FigMessageEncodeError {
     #[error(transparent)]
     IntError(#[from] std::num::TryFromIntError),
     #[error(transparent)]
-    JsonEncode(#[from] serde_json::Error),
-    #[error(transparent)]
-    RmpEncode(#[from] rmp_serde::encode::Error),
-    #[error(transparent)]
     IoError(#[from] std::io::Error),
 }
 
 impl FigMessage {
-    pub fn json(json: impl Serialize) -> Result<Bytes, FigMessageEncodeError> {
-        FigMessage::encode(FigMessageType::Json, serde_json::to_vec(&json)?.into())
-    }
-
-    pub fn message_pack(message_pack: impl Serialize) -> Result<Bytes, FigMessageEncodeError> {
-        FigMessage::encode(FigMessageType::MessagePack, rmp_serde::to_vec(&message_pack)?.into())
-    }
-
     pub fn encode_buf(&self, dst: &mut BytesMut) -> Result<(), FigMessageEncodeError> {
         let body = &self.inner;
         let message_type = self.message_type;
@@ -177,8 +150,6 @@ impl FigMessage {
         src.copy_to_slice(&mut message_type_buf);
         let message_type = match &message_type_buf {
             b"fig-pbuf" => FigMessageType::Protobuf,
-            b"fig-json" => FigMessageType::Json,
-            b"fig-mpak" => FigMessageType::MessagePack,
             _ => return Err(FigMessageParseError::InvalidMessageType(message_type_buf)),
         };
 
@@ -190,6 +161,12 @@ impl FigMessage {
         }
 
         let len: usize = src.get_u64().try_into()?;
+        if len > MAX_MESSAGE_SIZE {
+            return Err(FigMessageParseError::MessageTooLarge {
+                size: len,
+                max: MAX_MESSAGE_SIZE,
+            });
+        }
 
         if src.remaining() < len {
             return Err(FigMessageParseError::Incomplete(
@@ -214,20 +191,10 @@ impl FigMessage {
 
     pub fn decode<T>(self) -> Result<T, FigMessageDecodeError>
     where
-        T: Message + ReflectMessage + Default,
+        T: Message + Default,
     {
         match self.message_type {
             FigMessageType::Protobuf => Ok(T::decode(self.inner)?),
-            FigMessageType::Json => Ok(DynamicMessage::deserialize(
-                T::default().descriptor(),
-                &mut serde_json::Deserializer::from_slice(self.inner.as_ref()),
-            )?
-            .transcode_to()?),
-            FigMessageType::MessagePack => Ok(DynamicMessage::deserialize(
-                T::default().descriptor(),
-                &mut rmp_serde::Deserializer::from_read_ref(self.inner.as_ref()),
-            )?
-            .transcode_to()?),
         }
     }
 }
@@ -254,8 +221,6 @@ impl<T: Message + Debug> FigProtobufEncodable for T {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     fn test_message() -> local::LocalMessage {
@@ -280,79 +245,25 @@ mod tests {
     }
 
     #[test]
-    fn test_to_fig_pbuf() {
+    fn test_to_fig_pbuf_round_trip() {
         let message = test_message();
-        assert_eq!(&message.encode_fig_protobuf().unwrap()[..10], b"\x1b@fig-pbuf");
+        let encoded = message.encode_fig_protobuf().unwrap();
+        assert_eq!(&encoded[..10], b"\x1b@fig-pbuf");
+
+        let mut cursor = std::io::Cursor::new(&encoded);
+        let (len, parsed) = FigMessage::parse(&mut cursor).unwrap();
+        assert_eq!(len, encoded.len());
+        let decoded: local::LocalMessage = parsed.decode().unwrap();
+        assert_eq!(message, decoded);
     }
 
     #[test]
-    fn json_round_trip() {
-        let message = test_message();
-        let json = serde_json::to_vec(&message.transcode_to_dynamic()).unwrap();
-
-        let msg = FigMessage {
-            inner: Bytes::from(json),
-            message_type: FigMessageType::Json,
-        };
-
-        assert_eq!(&msg.to_encoded().unwrap()[..10], b"\x1b@fig-json");
-
-        let decoded_message: local::LocalMessage = msg.decode().unwrap();
-
-        assert_eq!(message, decoded_message);
-    }
-
-    #[test]
-    fn json_decode() {
-        let msg = FigMessage {
-            inner: Bytes::from(
-                serde_json::to_vec(&json!({
-                    "hook": {
-                        "caretPosition": {
-                          "x": 123.0,
-                          "y": 456,
-                          "width": 34.0,
-                          "height": 61
-                        }
-                    }
-                }))
-                .unwrap(),
-            ),
-            message_type: FigMessageType::Json,
-        };
-
-        let decoded_message: local::LocalMessage = msg.decode().unwrap();
-
-        let hook = match decoded_message.r#type.unwrap() {
-            local::local_message::Type::Hook(hook) => hook,
-            local::local_message::Type::Command(_) => panic!(),
-        };
-
-        let caret_position = match hook.hook.unwrap() {
-            local::hook::Hook::CaretPosition(caret_position) => caret_position,
-            _ => panic!(),
-        };
-
-        assert_eq!(caret_position.x, 123.0);
-        assert_eq!(caret_position.y, 456.0);
-        assert_eq!(caret_position.width, 34.0);
-        assert_eq!(caret_position.height, 61.0);
-    }
-
-    #[test]
-    fn rmp_round_trip() {
-        let message = test_message();
-        let mpack = rmp_serde::to_vec(&message.transcode_to_dynamic()).unwrap();
-
-        let msg = FigMessage {
-            inner: Bytes::from(mpack),
-            message_type: FigMessageType::MessagePack,
-        };
-
-        assert_eq!(&msg.to_encoded().unwrap()[..10], b"\x1b@fig-mpak");
-
-        let decoded_message: local::LocalMessage = msg.decode().unwrap();
-
-        assert_eq!(message, decoded_message);
+    fn rejects_oversized_frame_without_allocating() {
+        let mut frame = Vec::new();
+        frame.extend_from_slice(b"\x1b@fig-pbuf");
+        frame.extend_from_slice(&((MAX_MESSAGE_SIZE as u64) + 1).to_be_bytes());
+        let mut cursor = std::io::Cursor::new(&frame);
+        let err = FigMessage::parse(&mut cursor).unwrap_err();
+        assert!(matches!(err, FigMessageParseError::MessageTooLarge { .. }));
     }
 }

@@ -171,7 +171,7 @@ export function DocsPageView({
           ))}
         </main>
 
-        <SiteFooter locale={locale} />
+        <SiteFooter locale={locale} hrefs={hrefs} />
       </div>
     </>
   );

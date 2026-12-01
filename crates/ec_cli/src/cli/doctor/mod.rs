@@ -1243,16 +1243,24 @@ impl DoctorCheck<SupportedTerminalCheckContext> for ItermBashIntegrationCheck {
         let integration_file = directories::home_dir().unwrap().join(".iterm2_shell_integration.bash");
         let integration = read_to_string(integration_file).context("Could not read .iterm2_shell_integration.bash")?;
 
-        match Regex::new(r"V(\d*\.\d*\.\d*)").unwrap().captures(&integration) {
+        match Regex::new(r"V(\d+\.\d+\.\d+)").unwrap().captures(&integration) {
             Some(captures) => {
                 let version = captures.get(1).unwrap().as_str();
-                if Version::new(0, 4, 0) > Version::parse(version).unwrap() {
-                    return Err(doctor_error!(
-                        "iTerm Bash Integration is out of date. Please update in iTerm's menu by selecting \"Install \
-                         Shell Integration\". For more details see https://iterm2.com/documentation-shell-integration.html"
-                    ));
+                match Version::parse(version) {
+                    Ok(parsed) if Version::new(0, 4, 0) > parsed => {
+                        return Err(doctor_error!(
+                            "iTerm Bash Integration is out of date. Please update in iTerm's menu by selecting \
+                             \"Install Shell Integration\". For more details see \
+                             https://iterm2.com/documentation-shell-integration.html"
+                        ));
+                    },
+                    Ok(_) => Ok(()),
+                    Err(_) => Err(doctor_warning!(
+                        "iTerm's Bash Integration is installed, but we could not parse the version in \
+                         ~/.iterm2_shell_integration.bash. Integration may be out of date. You can try updating in \
+                         iTerm's menu by selecting \"Install Shell Integration\"",
+                    )),
                 }
-                Ok(())
             },
             None => Err(doctor_warning!(
                 "iTerm's Bash Integration is installed, but we could not check the version in \

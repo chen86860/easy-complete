@@ -256,6 +256,10 @@ impl Terminal for UnixTerminal {
                     biased;
                     res = stdin.read_buf(&mut buf) => {
                         match res {
+                            Ok(0) => {
+                                trace!("stdin reached EOF");
+                                break;
+                            }
                             Ok(n) => {
                                 trace!(buf =? &buf[0..n], "Read input");
                                 let full = buf.capacity() == buf.len();
@@ -294,9 +298,11 @@ impl Terminal for UnixTerminal {
 
 impl Drop for UnixTerminal {
     fn drop(&mut self) {
-        self.write.flush().unwrap();
-        self.write
-            .set_termios(&self.saved_termios, SetAttributeWhen::Now)
-            .expect("failed to restore original termios state");
+        if let Err(err) = self.write.flush() {
+            warn!(%err, "failed to flush terminal on drop");
+        }
+        if let Err(err) = self.write.set_termios(&self.saved_termios, SetAttributeWhen::Now) {
+            warn!(%err, "failed to restore original termios state");
+        }
     }
 }

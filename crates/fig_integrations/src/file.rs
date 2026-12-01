@@ -31,20 +31,21 @@ impl Integration for FileIntegration {
 
             let mut path = self.path.as_path();
             let mut res = Ok(());
-            loop {
-                if let Some(parent) = path.parent() {
-                    match access(parent, AccessFlags::R_OK | AccessFlags::W_OK | AccessFlags::X_OK) {
-                        Ok(_) => {
-                            break;
-                        },
-                        Err(err) => {
-                            res = Err(Error::PermissionDenied {
-                                path: parent.into(),
-                                inner: err.into(),
-                            });
-                            path = parent;
-                        },
-                    }
+            while let Some(parent) = path.parent() {
+                if parent.as_os_str().is_empty() {
+                    break;
+                }
+                match access(parent, AccessFlags::R_OK | AccessFlags::W_OK | AccessFlags::X_OK) {
+                    Ok(_) => {
+                        break;
+                    },
+                    Err(err) => {
+                        res = Err(Error::PermissionDenied {
+                            path: parent.into(),
+                            inner: err.into(),
+                        });
+                        path = parent;
+                    },
                 }
             }
             res?;
@@ -155,5 +156,16 @@ mod tests {
         // fix integration file
         integration.install().await.unwrap();
         assert!(integration.is_installed().await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn is_installed_terminates_on_unwritable_root_path() {
+        let integration = FileIntegration {
+            path: PathBuf::from("/nonexistent_ec_test_dir/integration.txt"),
+            contents: "test".into(),
+            #[cfg(unix)]
+            mode: None,
+        };
+        assert!(integration.is_installed().await.is_err());
     }
 }

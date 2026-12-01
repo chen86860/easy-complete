@@ -7,8 +7,8 @@ set -euo pipefail
 # first). Produces a drag-to-install DMG with a custom background image.
 #
 # Background images (committed to the repo):
-#   assets/dmg/background.png    — 660×400, 1×
-#   assets/dmg/background@2x.png — 1320×800, 2× (Retina)
+#   assets/dmg/background.png    — 1316×996, 2× (logical 658×498)
+#   assets/dmg/background@2x.png — 1974×1494, 3× (logical 658×498)
 # To regenerate them: swift scripts/make-dmg-background.swift
 #
 # Usage: scripts/make-dmg.sh [output.dmg]
@@ -49,8 +49,8 @@ rm -f "$OUT"
 info "Creating DMG: $OUT"
 
 # Icon layout (logical px, origin = top-left of window):
-#   App icon center  → (165, 275)
-#   Applications     → (495, 275)
+#   App icon center  → (165, 236)
+#   Applications     → (495, 236)
 #   create-dmg picks up background@2x.png automatically when it sits next to background.png
 create-dmg \
   --volname         "$VOL_NAME" \

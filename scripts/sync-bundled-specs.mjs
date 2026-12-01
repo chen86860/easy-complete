@@ -79,10 +79,16 @@ async function walkJs(dir, base = dir) {
 }
 
 // Files the compiler emits for consumers of the specs package, not specs: the root barrel
-// (index.js) and the map of dynamic imports (dynamic/index.js). The app loads specs one at a
-// time through the spec:// protocol and uses neither.
+// (index.js), the map of dynamic imports (dynamic/index.js), shared helper modules under
+// _shared/, and legacy upstream Fig/example specs that Easy Complete does not ship.
+const EXCLUDED_SPEC_PREFIXES = ["dynamic/", "_shared/", "fig/", "@fig/", "@withfig/", "example/"];
+const EXCLUDED_SPEC_FILES = new Set(["index.js", "figterm.js"]);
+
 function isSpecFile(rel) {
-  return rel !== "index.js" && !rel.startsWith("dynamic/");
+  return (
+    !EXCLUDED_SPEC_FILES.has(rel) &&
+    !EXCLUDED_SPEC_PREFIXES.some((prefix) => rel.startsWith(prefix))
+  );
 }
 
 // The built spec files of the package, as paths relative to build/ ("aws/ec2.js",

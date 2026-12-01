@@ -9,10 +9,22 @@ const HREFLANG: Record<Locale, string> = {
 
 export const SITE_NAME = "Easy Complete";
 /** Latest stable release version, matching the releases/latest DMG link. */
-export const APP_VERSION = "2.9.0";
+export const APP_VERSION = "2.10.0";
 export const HOME_TITLE = "Easy Complete — macOS Terminal Autocomplete";
 export const HOME_DESCRIPTION =
   "Easy Complete adds IDE-style inline autocomplete to your macOS terminal. Fast, local, open source, and built for git, npm, docker, cargo, and more.";
+export const HOME_DESCRIPTION_ZH =
+  "Easy Complete 为 macOS 终端带来 IDE 风格行内自动补全。原生、本地运行、开源，支持 git、npm、docker、cargo 等数百种命令行工具。";
+
+const WEBSITE_DESCRIPTION: Record<Locale, string> = {
+  en: "IDE-style inline autocomplete for macOS terminals.",
+  "zh-CN": "适用于 macOS 终端的 IDE 风格行内自动补全。",
+};
+
+const SOFTWARE_DESCRIPTION: Record<Locale, string> = {
+  en: HOME_DESCRIPTION,
+  "zh-CN": HOME_DESCRIPTION_ZH,
+};
 
 export function siteOrigin(): string {
   if (typeof window !== "undefined") {
@@ -137,6 +149,7 @@ function publisherSchema() {
 export function homeSchema(locale: Locale = "en") {
   const origin = siteOrigin();
   const homePath = locale === "en" ? "/" : "/zh";
+  const homeUrl = absoluteUrl(homePath);
 
   return {
     "@context": "https://schema.org",
@@ -145,9 +158,9 @@ export function homeSchema(locale: Locale = "en") {
       {
         "@type": "WebSite",
         "@id": `${origin}/#website`,
-        url: `${origin}/`,
+        url: homeUrl,
         name: SITE_NAME,
-        description: "IDE-style inline autocomplete for macOS terminals.",
+        description: WEBSITE_DESCRIPTION[locale],
         inLanguage: HREFLANG[locale],
         publisher: { "@id": PUBLISHER_ID },
       },
@@ -157,8 +170,8 @@ export function homeSchema(locale: Locale = "en") {
         name: SITE_NAME,
         applicationCategory: "DeveloperApplication",
         operatingSystem: "macOS 13 or later on Apple Silicon",
-        description: HOME_DESCRIPTION,
-        url: absoluteUrl(homePath),
+        description: SOFTWARE_DESCRIPTION[locale],
+        url: homeUrl,
         image: `${origin}/og-image.png`,
         screenshot: `${origin}/og-image.png`,
         softwareVersion: APP_VERSION,

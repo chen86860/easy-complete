@@ -10,26 +10,20 @@ interface Env {
  * when that page's copy actually changes.
  */
 const INDEXABLE_ROUTES = [
-  { path: "/", lastmod: "2026-08-02" },
-  { path: "/docs", lastmod: "2026-08-02" },
-  { path: "/install", lastmod: "2026-07-18" },
-  { path: "/terminals/ghostty", lastmod: "2026-07-16" },
-  { path: "/terminals/otty", lastmod: "2026-08-02" },
-  { path: "/terminals/kitty", lastmod: "2026-08-02" },
-  { path: "/terminals/wezterm", lastmod: "2026-08-02" },
-  { path: "/terminals/alacritty", lastmod: "2026-08-02" },
-  { path: "/terminals/zed", lastmod: "2026-08-02" },
-  { path: "/terminals/iterm2", lastmod: "2026-08-02" },
-  { path: "/fig-alternative", lastmod: "2026-07-16" },
-  { path: "/troubleshooting", lastmod: "2026-07-30" },
+  { path: "/", lastmod: "2026-11-29" },
+  { path: "/docs", lastmod: "2026-11-29" },
+  { path: "/install", lastmod: "2026-11-29" },
+  { path: "/terminals/ghostty", lastmod: "2026-11-29" },
+  { path: "/fig-alternative", lastmod: "2026-11-29" },
+  { path: "/troubleshooting", lastmod: "2026-11-29" },
   { path: "/privacy-policy", lastmod: "2026-08-02" },
   // Simplified Chinese: only the pages that are actually translated.
-  { path: "/zh", lastmod: "2026-08-03" },
-  { path: "/zh/docs", lastmod: "2026-08-03" },
-  { path: "/zh/install", lastmod: "2026-08-03" },
-  { path: "/zh/fig-alternative", lastmod: "2026-08-03" },
-  { path: "/zh/troubleshooting", lastmod: "2026-08-03" },
-  { path: "/zh/terminals/ghostty", lastmod: "2026-08-03" },
+  { path: "/zh", lastmod: "2026-11-29" },
+  { path: "/zh/docs", lastmod: "2026-11-29" },
+  { path: "/zh/install", lastmod: "2026-11-29" },
+  { path: "/zh/fig-alternative", lastmod: "2026-11-29" },
+  { path: "/zh/troubleshooting", lastmod: "2026-11-29" },
+  { path: "/zh/terminals/ghostty", lastmod: "2026-11-29" },
 ] as const;
 
 const INDEXABLE_PATHS = INDEXABLE_ROUTES.map((route) => route.path);
@@ -47,6 +41,12 @@ function siteOrigin(request: Request, env: Env): string {
 /** Retired URLs kept alive with a permanent redirect so link equity carries. */
 const MOVED_ROUTES: Record<string, string> = {
   "/privacy": "/privacy-policy",
+  "/terminals/otty": "/docs#terminals",
+  "/terminals/kitty": "/docs#terminals",
+  "/terminals/wezterm": "/docs#terminals",
+  "/terminals/alacritty": "/docs#terminals",
+  "/terminals/zed": "/docs#terminals",
+  "/terminals/iterm2": "/docs#terminals",
 };
 
 function canonicalRedirect(url: URL, origin: string): Response | undefined {
@@ -58,7 +58,13 @@ function canonicalRedirect(url: URL, origin: string): Response | undefined {
 
   const moved = MOVED_ROUTES[pathname.replace(/\/+$/, "").toLowerCase()];
   if (moved) {
-    return Response.redirect(`${origin}${moved}${url.search}`, 301);
+    const hashIndex = moved.indexOf("#");
+    const targetPath = hashIndex >= 0 ? moved.slice(0, hashIndex) : moved;
+    const targetHash = hashIndex >= 0 ? moved.slice(hashIndex) : "";
+    return Response.redirect(
+      `${origin}${targetPath}${url.search}${targetHash}`,
+      301
+    );
   }
 
   const trimmed = pathname.replace(/\/+$/, "") || "/";

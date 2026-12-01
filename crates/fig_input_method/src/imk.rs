@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use fig_ipc::local::send_hook_to_socket;
 use fig_proto::hooks::new_caret_position_hook;
@@ -34,8 +34,8 @@ const _: () = {
 };
 
 fn bundle_identifier(client: &AnyObject) -> Option<String> {
-    let bundle_id: &NSString = unsafe { msg_send![client, bundleIdentifier] };
-    Some(bundle_id.to_string())
+    let bundle_id: Option<Retained<NSString>> = unsafe { msg_send![client, bundleIdentifier] };
+    bundle_id.map(|id| id.to_string())
 }
 
 /// A client that no longer backs a live window — a closed Ghostty window whose input controller
@@ -84,7 +84,10 @@ define_class!(
 
         #[unsafe(method(activateServer:))]
         fn activate_server(&self, client: Option<&AnyObject>) {
-            let client = client.unwrap();
+            let Some(client) = client else {
+                warn!("activateServer called with nil client");
+                return;
+            };
             self.ivars().is_active.set(true);
 
             let bundle_id = bundle_identifier(client);
@@ -113,13 +116,16 @@ define_class!(
         #[unsafe(method(deactivateServer:))]
         fn deactivate_server(&self, client: Option<&AnyObject>) {
             self.ivars().is_active.set(false);
-            info!("deactivated server: {:?}", bundle_identifier(client.unwrap()));
+            info!("deactivated server: {:?}", client.and_then(bundle_identifier));
         }
 
         #[unsafe(method(handleCursorPositionRequest:))]
         fn handle_cursor_position_request(&self, _notif: Option<&AnyObject>) {
-            let client: &AnyObject = unsafe { msg_send![self, client] };
-            let bundle_id = bundle_identifier(client);
+            let client: Option<Retained<AnyObject>> = unsafe { msg_send![self, client] };
+            let Some(client) = client else {
+                return;
+            };
+            let bundle_id = bundle_identifier(&client);
 
             let is_active = self.ivars().is_active.get();
             if is_active {
@@ -134,7 +140,7 @@ define_class!(
                                 width: 0.0,
                             },
                         };
-                        let _: *mut AnyObject = unsafe { msg_send![client, attributesForCharacterIndex: 0usize, lineHeightRectangle: &mut rect] };
+                        let _: *mut AnyObject = unsafe { msg_send![&*client, attributesForCharacterIndex: 0usize, lineHeightRectangle: &mut rect] };
 
                         if !is_valid_caret_rect(rect) {
                             warn!("Instance {bundle_id:?} reported an invalid caret rect {rect:?}, ignoring request");
@@ -166,21 +172,26 @@ define_class!(
 
         #[unsafe(method(respondsToSelector:))]
         fn responds_to_selector(&self, selector: Sel) -> Bool {
-            info!("responds_to_selector");
-            info!("superclass");
-            let superclass = unsafe { msg_send![self, superclass] };
-            info!("should_respond");
-            let should_respond: Bool = unsafe { msg_send![super(self, superclass), respondsToSelector: selector] };
+            // Dispatch directly to IMKInputController rather than `[self superclass]`
+            // so KVO dynamic subclasses cannot cause infinite recursion.
+            let should_respond: Bool =
+                unsafe { msg_send![super(self, IMKInputController::class()), respondsToSelector: selector] };
             trace!("`{}` should respond? {}", selector.name().to_string_lossy(), should_respond.as_bool());
             should_respond
         }
     }
 );
 
+thread_local! {
+    /// IMKit requires the `IMKServer` instance to remain retained for the process lifetime.
+    static IMK_SERVER: RefCell<Option<Retained<IMKServer>>> = const { RefCell::new(None) };
+}
+
 pub fn connect_imkserver(name: &NSString, identifier: Option<&NSString>) {
     info!("connecting to imkserver");
     let server_alloc = IMKServer::alloc();
-    unsafe { IMKServer::initWithName_bundleIdentifier(server_alloc, Some(name), identifier) };
+    let server = unsafe { IMKServer::initWithName_bundleIdentifier(server_alloc, Some(name), identifier) };
+    IMK_SERVER.with(|slot| *slot.borrow_mut() = server);
     info!("connected to imkserver");
 }
 

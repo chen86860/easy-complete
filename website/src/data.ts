@@ -63,11 +63,11 @@ export interface FeatureTerminalLink {
 /** Terminal names in the feature cards that link to their guide or official site. */
 export const featureTerminalLinks: FeatureTerminalLink[] = [
   { names: ["Ghostty"], slug: "ghostty", zhGuide: true },
-  { names: ["Otty"], slug: "otty" },
-  { names: ["Kitty"], slug: "kitty" },
-  { names: ["WezTerm"], slug: "wezterm" },
-  { names: ["Alacritty"], slug: "alacritty" },
-  { names: ["Zed"], slug: "zed" },
+  { names: ["Otty"], url: "https://otty.sh/" },
+  { names: ["Kitty"], url: "https://sw.kovidgoyal.net/kitty/" },
+  { names: ["WezTerm"], url: "https://wezterm.org/" },
+  { names: ["Alacritty"], url: "https://alacritty.org/" },
+  { names: ["Zed"], url: "https://zed.dev/" },
   { names: ["VS Code"], url: "https://code.visualstudio.com/" },
   { names: ["Cursor"], url: "https://cursor.com/" },
   { names: ["Kiro"], url: "https://kiro.dev/" },
@@ -141,37 +141,32 @@ export const terminalSupport: TerminalSupport[] = [
     slug: "ghostty",
     zhGuide: true,
     integration: "input-method",
-    note: "Bundled input method registered at install.",
+    note: "Bundled input method registered at install. Quit Ghostty with ⌘Q after registering so macOS loads it.",
   },
   {
     name: "Otty",
-    slug: "otty",
     integration: "input-method",
-    note: "Input-method cursor tracking, and Easy Complete leaves Otty's own shell-integration block at the end of your rc file alone.",
+    note: "Input-method cursor tracking; coexists with Otty's own shell-integration block at the end of your rc file. Start Easy Complete before opening Otty.",
   },
   {
     name: "Kitty",
-    slug: "kitty",
     integration: "input-method",
-    note: "Bundled input method registered at install.",
+    note: "Bundled input method. Kitty shares one process across all windows, so quit with ⌘Q rather than just closing windows when reloading the input method.",
   },
   {
     name: "WezTerm",
-    slug: "wezterm",
     integration: "input-method",
-    note: "Bundled input method registered at install.",
+    note: "Matches both wezterm and wezterm-gui via the bundled input method. Remote SSH multiplexer domains need shell integration on the remote host.",
   },
   {
     name: "Alacritty",
-    slug: "alacritty",
     integration: "input-method",
-    note: "Bundled input method registered at install.",
+    note: "Bundled input method. Works inside tmux panes; open a new tmux window if attaching to a session started before Easy Complete.",
   },
   {
     name: "Zed",
-    slug: "zed",
     integration: "input-method",
-    note: "Terminal panel, via the bundled input method.",
+    note: "Terminal panel only, via the bundled input method — does not interfere with Zed's own editor completions or predictions.",
   },
   {
     name: "Herdr",
@@ -208,18 +203,17 @@ export const terminalSupport: TerminalSupport[] = [
   {
     name: "VS Code",
     integration: "xterm",
-    note: "Integrated terminal, including Cursor, Windsurf, and Trae.",
+    note: "Integrated terminal, including Cursor, Windsurf, and Trae. Stands down automatically when Easy Complete is not running.",
   },
   {
     name: "iTerm2",
-    slug: "iterm2",
     integration: "accessibility",
-    note: "Works out of the box after a shell reload.",
+    note: "Works out of the box via macOS Accessibility — no input method required. Coexists with iTerm2 Shell Integration and tmux -CC mode.",
   },
   {
     name: "Apple Terminal",
     integration: "accessibility",
-    note: "Works out of the box after a shell reload.",
+    note: "Works out of the box via macOS Accessibility after a shell reload.",
   },
 ];
 
@@ -311,45 +305,15 @@ export const docSections: DocSection[] = [
     links: [
       {
         href: "/terminals/ghostty",
-        label: "Ghostty autocomplete",
+        label: "Ghostty autocomplete guide",
         description:
-          "Why Ghostty needs the input method, and how to re-register it when suggestions drift.",
+          "How the bundled input method tracks the Ghostty caret, and how to re-register it when suggestions drift.",
       },
       {
-        href: "/terminals/otty",
-        label: "Otty autocomplete",
+        href: "/troubleshooting",
+        label: "Terminal & input-method troubleshooting",
         description:
-          "Input-method tracking, plus how Easy Complete coexists with Otty's own shell-integration block.",
-      },
-      {
-        href: "/terminals/kitty",
-        label: "Kitty autocomplete",
-        description:
-          "Why closing every Kitty window is not the same as quitting it, and what that means for setup.",
-      },
-      {
-        href: "/terminals/wezterm",
-        label: "WezTerm autocomplete",
-        description:
-          "The wezterm-gui process, and what multiplexer domains do to remote completions.",
-      },
-      {
-        href: "/terminals/alacritty",
-        label: "Alacritty autocomplete",
-        description:
-          "Setup for a terminal with no tabs — including how completions behave inside tmux.",
-      },
-      {
-        href: "/terminals/zed",
-        label: "Zed terminal autocomplete",
-        description:
-          "Completions in the Zed terminal panel, separate from Zed's own editor predictions.",
-      },
-      {
-        href: "/terminals/iterm2",
-        label: "iTerm2 autocomplete",
-        description:
-          "The Accessibility path — no input method to register, and how it sits with iTerm2 Shell Integration.",
+          "Fix misaligned popups in Kitty, WezTerm, Alacritty, Zed, Otty, tmux, or iTerm2.",
       },
     ],
   },

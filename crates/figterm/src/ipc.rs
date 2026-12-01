@@ -105,10 +105,15 @@ pub async fn spawn_figterm_ipc(
 
     tokio::fs::remove_file(&socket_path).await.ok();
     let socket_listener = tokio::net::UnixListener::bind(&socket_path)?;
+    fig_ipc::set_socket_permissions(&socket_path)?;
 
     tokio::spawn(async move {
         loop {
             if let Ok((stream, _)) = socket_listener.accept().await {
+                if !fig_ipc::is_same_user_peer(&stream) {
+                    tracing::warn!("Rejected figterm IPC connection from different user");
+                    continue;
+                }
                 let incoming_tx = incoming_tx.clone();
 
                 let (read_half, mut write_half) = tokio::io::split(stream);

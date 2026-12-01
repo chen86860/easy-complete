@@ -168,7 +168,8 @@ export const expandCommand = (
   while (
     expanded.tokens.length > 1 &&
     name &&
-    aliases[name.text] &&
+    Object.hasOwn(aliases, name.text) &&
+    typeof aliases[name.text] === "string" &&
     !usedAliases.has(name.text)
   ) {
     // Remove quotes

@@ -95,7 +95,11 @@ export const iconCacheDir = join(repoDir, "packages", "autocomplete-specs", "ico
 
 const iconName = (url) => createHash("sha256").update(url).digest("hex").slice(0, 16);
 
-export async function localizeSpecIcons(specsDir, cacheDir = iconCacheDir) {
+export async function localizeSpecIcons(
+  specsDir,
+  cacheDir = iconCacheDir,
+  { offline = process.env.SPEC_ICONS_OFFLINE === "1" } = {},
+) {
   const files = await walkJs(specsDir);
   const sources = new Map();
   const candidates = new Set();
@@ -132,6 +136,14 @@ export async function localizeSpecIcons(specsDir, cacheDir = iconCacheDir) {
     }
   }
   const toDownload = queue.length;
+  if (offline && toDownload > 0) {
+    const missing = queue.map((url) => `${iconName(url)} (${url})`).sort();
+    throw new Error(
+      `${toDownload} remote spec icon(s) are missing from ${relative(repoDir, cacheDir)}. ` +
+        "Run `node scripts/sync-bundled-specs.mjs` locally and commit the downloaded icons:\n" +
+        missing.map((line) => `  - ${line}`).join("\n"),
+    );
+  }
   await Promise.all(
     Array.from({ length: Math.min(8, queue.length) }, async () => {
       while (queue.length) {

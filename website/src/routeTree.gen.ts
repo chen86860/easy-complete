@@ -15,13 +15,7 @@ import { Route as FigAlternativeRouteImport } from './routes/fig-alternative'
 import { Route as InstallRouteImport } from './routes/install'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as TroubleshootingRouteImport } from './routes/troubleshooting'
-import { Route as TerminalsAlacrittyRouteImport } from './routes/terminals.alacritty'
 import { Route as TerminalsGhosttyRouteImport } from './routes/terminals.ghostty'
-import { Route as TerminalsIterm2RouteImport } from './routes/terminals.iterm2'
-import { Route as TerminalsKittyRouteImport } from './routes/terminals.kitty'
-import { Route as TerminalsOttyRouteImport } from './routes/terminals.otty'
-import { Route as TerminalsWeztermRouteImport } from './routes/terminals.wezterm'
-import { Route as TerminalsZedRouteImport } from './routes/terminals.zed'
 import { Route as ZhIndexRouteImport } from './routes/zh.index'
 import { Route as ZhDocsRouteImport } from './routes/zh.docs'
 import { Route as ZhFigAlternativeRouteImport } from './routes/zh.fig-alternative'
@@ -59,39 +53,9 @@ const TroubleshootingRoute = TroubleshootingRouteImport.update({
   path: '/troubleshooting',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TerminalsAlacrittyRoute = TerminalsAlacrittyRouteImport.update({
-  id: '/terminals/alacritty',
-  path: '/terminals/alacritty',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TerminalsGhosttyRoute = TerminalsGhosttyRouteImport.update({
   id: '/terminals/ghostty',
   path: '/terminals/ghostty',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TerminalsIterm2Route = TerminalsIterm2RouteImport.update({
-  id: '/terminals/iterm2',
-  path: '/terminals/iterm2',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TerminalsKittyRoute = TerminalsKittyRouteImport.update({
-  id: '/terminals/kitty',
-  path: '/terminals/kitty',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TerminalsOttyRoute = TerminalsOttyRouteImport.update({
-  id: '/terminals/otty',
-  path: '/terminals/otty',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TerminalsWeztermRoute = TerminalsWeztermRouteImport.update({
-  id: '/terminals/wezterm',
-  path: '/terminals/wezterm',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TerminalsZedRoute = TerminalsZedRouteImport.update({
-  id: '/terminals/zed',
-  path: '/terminals/zed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ZhIndexRoute = ZhIndexRouteImport.update({
@@ -132,13 +96,7 @@ export interface FileRoutesByFullPath {
   '/install': typeof InstallRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/troubleshooting': typeof TroubleshootingRoute
-  '/terminals/alacritty': typeof TerminalsAlacrittyRoute
   '/terminals/ghostty': typeof TerminalsGhosttyRoute
-  '/terminals/iterm2': typeof TerminalsIterm2Route
-  '/terminals/kitty': typeof TerminalsKittyRoute
-  '/terminals/otty': typeof TerminalsOttyRoute
-  '/terminals/wezterm': typeof TerminalsWeztermRoute
-  '/terminals/zed': typeof TerminalsZedRoute
   '/zh/docs': typeof ZhDocsRoute
   '/zh/fig-alternative': typeof ZhFigAlternativeRoute
   '/zh/install': typeof ZhInstallRoute
@@ -153,13 +111,7 @@ export interface FileRoutesByTo {
   '/install': typeof InstallRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/troubleshooting': typeof TroubleshootingRoute
-  '/terminals/alacritty': typeof TerminalsAlacrittyRoute
   '/terminals/ghostty': typeof TerminalsGhosttyRoute
-  '/terminals/iterm2': typeof TerminalsIterm2Route
-  '/terminals/kitty': typeof TerminalsKittyRoute
-  '/terminals/otty': typeof TerminalsOttyRoute
-  '/terminals/wezterm': typeof TerminalsWeztermRoute
-  '/terminals/zed': typeof TerminalsZedRoute
   '/zh/docs': typeof ZhDocsRoute
   '/zh/fig-alternative': typeof ZhFigAlternativeRoute
   '/zh/install': typeof ZhInstallRoute
@@ -175,13 +127,7 @@ export interface FileRoutesById {
   '/install': typeof InstallRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/troubleshooting': typeof TroubleshootingRoute
-  '/terminals/alacritty': typeof TerminalsAlacrittyRoute
   '/terminals/ghostty': typeof TerminalsGhosttyRoute
-  '/terminals/iterm2': typeof TerminalsIterm2Route
-  '/terminals/kitty': typeof TerminalsKittyRoute
-  '/terminals/otty': typeof TerminalsOttyRoute
-  '/terminals/wezterm': typeof TerminalsWeztermRoute
-  '/terminals/zed': typeof TerminalsZedRoute
   '/zh/docs': typeof ZhDocsRoute
   '/zh/fig-alternative': typeof ZhFigAlternativeRoute
   '/zh/install': typeof ZhInstallRoute
@@ -198,13 +144,7 @@ export interface FileRouteTypes {
     | '/install'
     | '/privacy-policy'
     | '/troubleshooting'
-    | '/terminals/alacritty'
     | '/terminals/ghostty'
-    | '/terminals/iterm2'
-    | '/terminals/kitty'
-    | '/terminals/otty'
-    | '/terminals/wezterm'
-    | '/terminals/zed'
     | '/zh/docs'
     | '/zh/fig-alternative'
     | '/zh/install'
@@ -219,13 +159,7 @@ export interface FileRouteTypes {
     | '/install'
     | '/privacy-policy'
     | '/troubleshooting'
-    | '/terminals/alacritty'
     | '/terminals/ghostty'
-    | '/terminals/iterm2'
-    | '/terminals/kitty'
-    | '/terminals/otty'
-    | '/terminals/wezterm'
-    | '/terminals/zed'
     | '/zh/docs'
     | '/zh/fig-alternative'
     | '/zh/install'
@@ -240,13 +174,7 @@ export interface FileRouteTypes {
     | '/install'
     | '/privacy-policy'
     | '/troubleshooting'
-    | '/terminals/alacritty'
     | '/terminals/ghostty'
-    | '/terminals/iterm2'
-    | '/terminals/kitty'
-    | '/terminals/otty'
-    | '/terminals/wezterm'
-    | '/terminals/zed'
     | '/zh/docs'
     | '/zh/fig-alternative'
     | '/zh/install'
@@ -262,13 +190,7 @@ export interface RootRouteChildren {
   InstallRoute: typeof InstallRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   TroubleshootingRoute: typeof TroubleshootingRoute
-  TerminalsAlacrittyRoute: typeof TerminalsAlacrittyRoute
   TerminalsGhosttyRoute: typeof TerminalsGhosttyRoute
-  TerminalsIterm2Route: typeof TerminalsIterm2Route
-  TerminalsKittyRoute: typeof TerminalsKittyRoute
-  TerminalsOttyRoute: typeof TerminalsOttyRoute
-  TerminalsWeztermRoute: typeof TerminalsWeztermRoute
-  TerminalsZedRoute: typeof TerminalsZedRoute
   ZhDocsRoute: typeof ZhDocsRoute
   ZhFigAlternativeRoute: typeof ZhFigAlternativeRoute
   ZhInstallRoute: typeof ZhInstallRoute
@@ -321,53 +243,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TroubleshootingRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/terminals/alacritty': {
-      id: '/terminals/alacritty'
-      path: '/terminals/alacritty'
-      fullPath: '/terminals/alacritty'
-      preLoaderRoute: typeof TerminalsAlacrittyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/terminals/ghostty': {
       id: '/terminals/ghostty'
       path: '/terminals/ghostty'
       fullPath: '/terminals/ghostty'
       preLoaderRoute: typeof TerminalsGhosttyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/terminals/iterm2': {
-      id: '/terminals/iterm2'
-      path: '/terminals/iterm2'
-      fullPath: '/terminals/iterm2'
-      preLoaderRoute: typeof TerminalsIterm2RouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/terminals/kitty': {
-      id: '/terminals/kitty'
-      path: '/terminals/kitty'
-      fullPath: '/terminals/kitty'
-      preLoaderRoute: typeof TerminalsKittyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/terminals/otty': {
-      id: '/terminals/otty'
-      path: '/terminals/otty'
-      fullPath: '/terminals/otty'
-      preLoaderRoute: typeof TerminalsOttyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/terminals/wezterm': {
-      id: '/terminals/wezterm'
-      path: '/terminals/wezterm'
-      fullPath: '/terminals/wezterm'
-      preLoaderRoute: typeof TerminalsWeztermRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/terminals/zed': {
-      id: '/terminals/zed'
-      path: '/terminals/zed'
-      fullPath: '/terminals/zed'
-      preLoaderRoute: typeof TerminalsZedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/zh/': {
@@ -422,13 +302,7 @@ const rootRouteChildren: RootRouteChildren = {
   InstallRoute: InstallRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   TroubleshootingRoute: TroubleshootingRoute,
-  TerminalsAlacrittyRoute: TerminalsAlacrittyRoute,
   TerminalsGhosttyRoute: TerminalsGhosttyRoute,
-  TerminalsIterm2Route: TerminalsIterm2Route,
-  TerminalsKittyRoute: TerminalsKittyRoute,
-  TerminalsOttyRoute: TerminalsOttyRoute,
-  TerminalsWeztermRoute: TerminalsWeztermRoute,
-  TerminalsZedRoute: TerminalsZedRoute,
   ZhDocsRoute: ZhDocsRoute,
   ZhFigAlternativeRoute: ZhFigAlternativeRoute,
   ZhInstallRoute: ZhInstallRoute,

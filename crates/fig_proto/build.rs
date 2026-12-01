@@ -67,9 +67,17 @@ fn download_protoc_unix(protoc_version: &str, tmp_folder: &tempfile::TempDir) {
         .arg(tmp_folder.path().join("protoc.zip"));
     assert!(download_command.spawn().unwrap().wait().unwrap().success());
 
-    let mut checksum_command = Command::new("sha256sum");
-    checksum_command.arg(tmp_folder.path().join("protoc.zip"));
-    let checksum_output = checksum_command.output().unwrap();
+    let zip_path = tmp_folder.path().join("protoc.zip");
+    let checksum_output = if Command::new("shasum").arg("--version").output().is_ok() {
+        Command::new("shasum")
+            .args(["-a", "256"])
+            .arg(&zip_path)
+            .output()
+            .unwrap()
+    } else {
+        Command::new("sha256sum").arg(&zip_path).output().unwrap()
+    };
+    assert!(checksum_output.status.success());
     let checksum_output = String::from_utf8(checksum_output.stdout).unwrap();
 
     eprintln!("checksum: {checksum_output:?}");
@@ -127,10 +135,7 @@ fn main() -> Result<()> {
 
     config.extern_path(".fig_common.Empty", "()");
 
-    prost_reflect_build::Builder::new()
-        .file_descriptor_set_path(PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("file_descriptor_set.bin"))
-        .descriptor_pool("crate::DESCRIPTOR_POOL")
-        .compile_protos_with_config(config, &proto_files, &["../../proto"])?;
+    config.compile_protos(&proto_files, &["../../proto"])?;
 
     Ok(())
 }

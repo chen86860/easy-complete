@@ -457,12 +457,12 @@ impl Integration for InputMethod {
                     .args(["-f", "EasyCompleteInputMethod"])
                     .output()
                     .ok();
-                std::thread::sleep(std::time::Duration::from_millis(500));
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
                 if let Some(dest) = destination.to_str() {
                     Command::new("open").arg(dest).spawn().ok();
                 }
                 // Wait for the IME to start and self-register with TIS
-                std::thread::sleep(std::time::Duration::from_secs(3));
+                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
             }
 
             // Wait up to 10s for TIS to recognise the registered source.
@@ -476,7 +476,7 @@ impl Integration for InputMethod {
                     },
                     Err(e) => {
                         debug!("Waiting for TIS, attempt {}: {}", attempt + 1, e);
-                        std::thread::sleep(std::time::Duration::from_secs(1));
+                        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
                     },
                 }
             }
@@ -514,7 +514,7 @@ impl Integration for InputMethod {
                         },
                         Err(e) => {
                             debug!("select() attempt {}: {e}", attempt + 1);
-                            std::thread::sleep(std::time::Duration::from_millis(500));
+                            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
                         },
                     }
                 }
@@ -714,17 +714,13 @@ fn is_bundle_in_hitoolbox_sources(bundle_id: &str) -> bool {
     }
 }
 
-/// Directly patch `com.apple.HIToolbox`'s `AppleSelectedInputSources` to add
-/// `bundle_id` as a non-keyboard input method.  This is a fallback for when
-/// `TISEnableInputSource` silently fails because the calling process has no
-/// NSApplication run loop (e.g. the CLI installer).
-fn force_enable_in_hitoolbox(bundle_id: &str) {
-    // We use Python's plistlib so we don't need to link against any extra
-    // macOS frameworks.  The script is intentionally self-contained.
-    // Build the script with the bundle_id substituted as a plain string literal.
+const HITOOLBOX_INPUT_SOURCES_KEY: &str = "AppleSelectedInputSources";
+const HITOOLBOX_NON_KEYBOARD_KIND: &str = "Non Keyboard Input Method";
+
+fn patch_hitoolbox_plist(plist_bytes: &[u8], bundle_id: &str) -> std::result::Result<Vec<u8>, String> {
     // Derive the vendor prefix so we can remove stale entries from past installs
     // (e.g. "dev.emmmm.autocomplete-v5.inputmethod" when renaming to
-    // "dev.emmmm.easy-complete.inputmethod").  We extract everything up to the
+    // "dev.emmmm.easy-complete.inputmethod"). We extract everything up to the
     // second-to-last dot-separated segment.
     let prefix = bundle_id
         .rsplit_once('.')
@@ -732,35 +728,108 @@ fn force_enable_in_hitoolbox(bundle_id: &str) {
         .rsplit_once('.')
         .map_or("", |(head, _)| head);
 
-    let script = [
-        "import subprocess, plistlib, sys",
-        "domain = 'com.apple.HIToolbox'",
-        "key    = 'AppleSelectedInputSources'",
-        &format!("new_id = '{bundle_id}'"),
-        &format!("prefix = '{prefix}'"),
-        "kind   = 'Non Keyboard Input Method'",
-        "proc = subprocess.run(['defaults', 'export', domain, '-'], capture_output=True)",
-        "if proc.returncode != 0: sys.exit(0)",
-        "data = plistlib.loads(proc.stdout)",
-        "sources = data.get(key, [])",
-        // Remove any stale entry with the same vendor prefix (covers renames)
-        // and remove the exact new_id to avoid duplicates before re-adding.
-        "sources = [s for s in sources if not (s.get('Bundle ID', '').startswith(prefix) and s.get('InputSourceKind') == kind and s.get('Bundle ID') != new_id)]",
-        "sources = [s for s in sources if s.get('Bundle ID') != new_id]",
-        "sources.append({'Bundle ID': new_id, 'InputSourceKind': kind})",
-        "data[key] = sources",
-        "proc2 = subprocess.run(['defaults', 'import', domain, '-'], input=plistlib.dumps(data))",
-        "sys.exit(proc2.returncode)",
-    ]
-    .join("\n");
+    let mut value = plist::Value::from_reader(std::io::Cursor::new(plist_bytes)).map_err(|e| e.to_string())?;
+    let dict = value
+        .as_dictionary_mut()
+        .ok_or_else(|| "HIToolbox plist root is not a dictionary".to_owned())?;
 
-    match Command::new("python3").arg("-c").arg(&script).output() {
+    let mut sources = match dict.get(HITOOLBOX_INPUT_SOURCES_KEY).and_then(plist::Value::as_array) {
+        Some(existing) => existing.clone(),
+        None => Vec::new(),
+    };
+
+    // Remove any stale entry with the same vendor prefix (covers renames)
+    // and remove the exact bundle_id to avoid duplicates before re-adding.
+    sources.retain(|entry| {
+        let Some(item) = entry.as_dictionary() else {
+            return true;
+        };
+        let entry_id = item.get("Bundle ID").and_then(plist::Value::as_string).unwrap_or("");
+        let entry_kind = item
+            .get("InputSourceKind")
+            .and_then(plist::Value::as_string)
+            .unwrap_or("");
+        if entry_id == bundle_id {
+            return false;
+        }
+        if !prefix.is_empty() && entry_id.starts_with(prefix) && entry_kind == HITOOLBOX_NON_KEYBOARD_KIND {
+            return false;
+        }
+        true
+    });
+
+    let mut new_entry = plist::Dictionary::new();
+    new_entry.insert("Bundle ID".into(), plist::Value::String(bundle_id.to_owned()));
+    new_entry.insert(
+        "InputSourceKind".into(),
+        plist::Value::String(HITOOLBOX_NON_KEYBOARD_KIND.to_owned()),
+    );
+    sources.push(plist::Value::Dictionary(new_entry));
+
+    dict.insert(HITOOLBOX_INPUT_SOURCES_KEY.into(), plist::Value::Array(sources));
+
+    let mut out = Vec::new();
+    value.to_writer_binary(&mut out).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+/// Directly patch `com.apple.HIToolbox`'s `AppleSelectedInputSources` to add
+/// `bundle_id` as a non-keyboard input method.  This is a fallback for when
+/// `TISEnableInputSource` silently fails because the calling process has no
+/// NSApplication run loop (e.g. the CLI installer).
+fn force_enable_in_hitoolbox(bundle_id: &str) {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let exported = match Command::new("defaults")
+        .args(["export", "com.apple.HIToolbox", "-"])
+        .output()
+    {
+        Ok(out) if out.status.success() => out.stdout,
+        Ok(_) => return,
+        Err(e) => {
+            info!("Could not export HIToolbox defaults: {e}");
+            return;
+        },
+    };
+
+    let patched = match patch_hitoolbox_plist(&exported, bundle_id) {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            info!("Could not patch HIToolbox plist: {e}");
+            return;
+        },
+    };
+
+    let mut child = match Command::new("defaults")
+        .args(["import", "com.apple.HIToolbox", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+    {
+        Ok(child) => child,
+        Err(e) => {
+            info!("Could not spawn defaults import for HIToolbox patch: {e}");
+            return;
+        },
+    };
+
+    if let Some(mut stdin) = child.stdin.take()
+        && let Err(e) = stdin.write_all(&patched)
+    {
+        info!("Could not write patched HIToolbox plist: {e}");
+        let _ = child.wait();
+        return;
+    }
+
+    match child.wait_with_output() {
         Ok(out) if out.status.success() => info!("HIToolbox patched successfully for {bundle_id}"),
         Ok(out) => {
             let stderr = String::from_utf8_lossy(&out.stderr);
             info!("HIToolbox patch failed: {stderr}");
         },
-        Err(e) => info!("Could not run python3 for HIToolbox patch: {e}"),
+        Err(e) => info!("Could not wait for defaults import: {e}"),
     }
 }
 
@@ -944,5 +1013,70 @@ mod tests {
         println!("unknown_error: {serialized}");
         let deserialized: InputMethodError = serde_json::from_str(&serialized).unwrap();
         assert_eq!(error, deserialized);
+    }
+
+    #[test]
+    fn patch_hitoolbox_plist_replaces_stale_vendor_entry_and_deduplicates() {
+        let mut keyboard = plist::Dictionary::new();
+        keyboard.insert("InputSourceKind".into(), plist::Value::String("Keyboard Layout".into()));
+        keyboard.insert("KeyboardLayout Name".into(), plist::Value::String("ABC".into()));
+
+        let mut stale = plist::Dictionary::new();
+        stale.insert(
+            "Bundle ID".into(),
+            plist::Value::String("dev.emmmm.autocomplete-v5.inputmethod".into()),
+        );
+        stale.insert(
+            "InputSourceKind".into(),
+            plist::Value::String(HITOOLBOX_NON_KEYBOARD_KIND.into()),
+        );
+
+        let mut existing = plist::Dictionary::new();
+        existing.insert(
+            "Bundle ID".into(),
+            plist::Value::String("dev.emmmm.easy-complete.inputmethod".into()),
+        );
+        existing.insert(
+            "InputSourceKind".into(),
+            plist::Value::String(HITOOLBOX_NON_KEYBOARD_KIND.into()),
+        );
+
+        let mut other_ime = plist::Dictionary::new();
+        other_ime.insert("Bundle ID".into(), plist::Value::String("com.other.ime".into()));
+        other_ime.insert(
+            "InputSourceKind".into(),
+            plist::Value::String(HITOOLBOX_NON_KEYBOARD_KIND.into()),
+        );
+
+        let mut root = plist::Dictionary::new();
+        root.insert(
+            HITOOLBOX_INPUT_SOURCES_KEY.into(),
+            plist::Value::Array(vec![
+                plist::Value::Dictionary(keyboard),
+                plist::Value::Dictionary(stale),
+                plist::Value::Dictionary(existing),
+                plist::Value::Dictionary(other_ime),
+            ]),
+        );
+
+        let mut raw = Vec::new();
+        plist::Value::Dictionary(root).to_writer_binary(&mut raw).unwrap();
+
+        let patched = patch_hitoolbox_plist(&raw, "dev.emmmm.easy-complete.inputmethod").unwrap();
+        let parsed = plist::Value::from_reader(std::io::Cursor::new(&patched)).unwrap();
+        let sources = parsed
+            .as_dictionary()
+            .unwrap()
+            .get(HITOOLBOX_INPUT_SOURCES_KEY)
+            .unwrap()
+            .as_array()
+            .unwrap();
+
+        let bundle_ids: Vec<&str> = sources
+            .iter()
+            .filter_map(|v| v.as_dictionary()?.get("Bundle ID")?.as_string())
+            .collect();
+        assert_eq!(sources.len(), 3);
+        assert_eq!(bundle_ids, vec!["com.other.ime", "dev.emmmm.easy-complete.inputmethod"]);
     }
 }

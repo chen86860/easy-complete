@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use fig_proto::ReflectMessage;
+use fig_proto::prost::Message;
 
 pub mod fs;
 pub mod history;
@@ -14,11 +14,16 @@ pub mod update;
 pub type ServerOriginatedSubMessage = fig_proto::fig::server_originated_message::Submessage;
 pub type RequestResult = Result<Box<ServerOriginatedSubMessage>, Error>;
 
+fn short_type_name<M>() -> &'static str {
+    let full = std::any::type_name::<M>();
+    full.rsplit("::").next().unwrap_or(full)
+}
+
 pub trait RequestResultImpl {
     fn success() -> Self;
     fn error(msg: impl Into<String>) -> Self;
-    fn deprecated(message: impl ReflectMessage) -> Self;
-    fn unimplemented(message: impl ReflectMessage) -> Self;
+    fn deprecated<M: Message>(_message: M) -> Self;
+    fn unimplemented<M: Message>(_message: M) -> Self;
 }
 
 impl RequestResultImpl for RequestResult {
@@ -30,12 +35,12 @@ impl RequestResultImpl for RequestResult {
         RequestResult::Ok(Box::new(ServerOriginatedSubMessage::Error(msg.into())))
     }
 
-    fn deprecated(message: impl ReflectMessage) -> Self {
-        RequestResult::error(format!("{} is deprecated", message.descriptor().name()))
+    fn deprecated<M: Message>(_message: M) -> Self {
+        RequestResult::error(format!("{} is deprecated", short_type_name::<M>()))
     }
 
-    fn unimplemented(message: impl ReflectMessage) -> Self {
-        RequestResult::error(format!("{} is unimplemented", message.descriptor().name()))
+    fn unimplemented<M: Message>(_message: M) -> Self {
+        RequestResult::error(format!("{} is unimplemented", short_type_name::<M>()))
     }
 }
 

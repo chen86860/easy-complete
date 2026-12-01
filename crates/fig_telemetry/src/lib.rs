@@ -26,6 +26,7 @@ const HEARTBEAT_INTERVAL_SECS: i64 = 24 * 60 * 60;
 
 static POSTHOG_ENDPOINT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 static POSTHOG_API_KEY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+static HTTP_CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
 static QUEUE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 /// In-process memo of [`track_once`] events already sent, so hot paths skip the state db.
 static ONCE_SENT: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
@@ -183,14 +184,19 @@ fn queue_path() -> Option<PathBuf> {
         .map(|d| d.join(QUEUE_FILE_NAME))
 }
 
-fn http_client() -> Option<reqwest::Client> {
+fn http_client() -> Option<&'static reqwest::Client> {
+    if let Some(client) = HTTP_CLIENT.get() {
+        return Some(client);
+    }
     // reqwest sends no User-Agent by default, and UA-less requests are blocked
     // by Cloudflare's bot protection in front of the analytics proxy.
-    reqwest::Client::builder()
+    let built = reqwest::Client::builder()
         .user_agent(format!("{}/{}", fig_util::consts::APP_PROCESS_NAME, app_version()))
         .timeout(Duration::from_secs(5))
         .build()
-        .ok()
+        .ok()?;
+    let _ = HTTP_CLIENT.set(built);
+    HTTP_CLIENT.get()
 }
 
 /// Body sent to PostHog, minus the api_key (added at send time so the
@@ -235,22 +241,47 @@ fn with_api_key(body: &Value, api_key: &str) -> Value {
     body
 }
 
-async fn send_event(body: &Value) -> Result<(), String> {
+enum SendError {
+    /// Connection, DNS, TLS, timeout, or 5xx error — further requests in the same
+    /// flush cycle are likely to fail too, so stop early.
+    Transient(String),
+    /// Non-transient rejection (e.g. 4xx) or configuration error.
+    Other(String),
+}
+
+impl SendError {
+    fn is_transient(&self) -> bool {
+        matches!(self, Self::Transient(_))
+    }
+}
+
+impl std::fmt::Display for SendError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Transient(msg) | Self::Other(msg) => f.write_str(msg),
+        }
+    }
+}
+
+async fn send_event(body: &Value) -> Result<(), SendError> {
     let (Some(endpoint), Some(api_key)) = (POSTHOG_ENDPOINT.get(), POSTHOG_API_KEY.get()) else {
-        return Err("telemetry not configured".into());
+        return Err(SendError::Other("telemetry not configured".into()));
     };
-    let client = http_client().ok_or("failed to build http client")?;
+    let client = http_client().ok_or_else(|| SendError::Other("failed to build http client".into()))?;
     let body = with_api_key(body, api_key);
-    let resp = client
-        .post(endpoint)
-        .json(&body)
-        .send()
-        .await
-        .map_err(|err| err.to_string())?;
+    let resp = client.post(endpoint).json(&body).send().await.map_err(|err| {
+        if err.is_timeout() || err.is_connect() || err.is_request() {
+            SendError::Transient(err.to_string())
+        } else {
+            SendError::Other(err.to_string())
+        }
+    })?;
     if resp.status().is_success() {
         Ok(())
+    } else if resp.status().is_server_error() {
+        Err(SendError::Transient(format!("posthog returned {}", resp.status())))
     } else {
-        Err(format!("posthog returned {}", resp.status()))
+        Err(SendError::Other(format!("posthog returned {}", resp.status())))
     }
 }
 
@@ -353,6 +384,29 @@ async fn enqueue(body: &Value) {
     }
 }
 
+async fn drain_events<F>(events: &[Value], mut send: F) -> Vec<String>
+where
+    F: AsyncFnMut(&Value) -> Result<(), SendError>,
+{
+    let mut failed: Vec<String> = Vec::new();
+    for (idx, event) in events.iter().enumerate() {
+        if let Err(err) = send(event).await {
+            if err.is_transient() {
+                for remaining in &events[idx..] {
+                    if let Ok(line) = serde_json::to_string(remaining) {
+                        failed.push(line);
+                    }
+                }
+                break;
+            }
+            if let Ok(line) = serde_json::to_string(event) {
+                failed.push(line);
+            }
+        }
+    }
+    failed
+}
+
 /// Attempt to send every queued event; failures stay queued.
 pub async fn flush_queue() {
     if !is_enabled() || !is_configured() || consent_pending() {
@@ -370,14 +424,7 @@ pub async fn flush_queue() {
         return;
     }
 
-    let mut failed: Vec<String> = Vec::new();
-    for event in &events {
-        if send_event(event).await.is_err()
-            && let Ok(line) = serde_json::to_string(event)
-        {
-            failed.push(line);
-        }
-    }
+    let failed = drain_events(&events, send_event).await;
 
     if failed.is_empty() {
         let _ = tokio::fs::remove_file(&path).await;
@@ -611,5 +658,35 @@ mod tests {
         ] {
             assert!(key.starts_with(STATE_KEY_PREFIX), "{key} is not purged");
         }
+    }
+
+    #[tokio::test]
+    async fn drain_events_stops_early_on_transient_error_and_retains_remaining() {
+        let events = vec![json!({"id": 1}), json!({"id": 2}), json!({"id": 3}), json!({"id": 4})];
+        let mut attempts = 0usize;
+
+        let failed = drain_events(&events, |event: &Value| {
+            attempts += 1;
+            let id = event["id"].as_i64().unwrap();
+            async move {
+                if id == 1 {
+                    Ok(())
+                } else {
+                    Err(SendError::Transient("network unreachable".into()))
+                }
+            }
+        })
+        .await;
+
+        assert_eq!(attempts, 2, "must abort loop after first transient failure");
+        let retained: Vec<Value> = failed.iter().map(|s| serde_json::from_str(s).unwrap()).collect();
+        assert_eq!(retained, vec![json!({"id": 2}), json!({"id": 3}), json!({"id": 4})]);
+    }
+
+    #[test]
+    fn http_client_reuses_singleton() {
+        let a = http_client().expect("client builds");
+        let b = http_client().expect("client builds");
+        assert!(std::ptr::eq(a, b));
     }
 }

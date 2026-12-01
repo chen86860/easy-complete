@@ -2,6 +2,19 @@
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- change: shrink the bundled completion specs by deduplicating alias specs and shared git generators, install the macOS input method integration natively without spawning Python, and reuse the telemetry HTTP client with early offline stop
+- fix: stop auto-loading `.fig/autocomplete/build/` scripts from untrusted working directories outside developer mode, and remove the unused `window.figApiBindings` global in the autocomplete overlay
+- fix: tighten WebView navigation, CORS origin checks, and per-window API permissions, require read-only SQL in history queries, and avoid following symlinks in `ec debug fix-permissions`
+- fix: keep `scripts/uninstall.sh` from killing the active `ecterm` terminal session, crashing when `TMPDIR` is unset, or replacing symlinked shell rc files
+- fix: prevent shell-parser crashes on empty env assignments (`FOO=`) or prototype property names (`toString`), fix subscript assignment offsets, and stop `filterTemplateSuggestions` from leaking across commands
+- fix: stop reporting "Error saving" when saving list settings (such as disabled commands), stop flashing the permission gate when switching dashboard language, and keep install error details visible after a failed repair
+- fix: escape `splitOn` script suggestions on insertion, fix number-key suggestion shortcuts (`selectSuggestion1..10`), stabilize keypress/cache subscriptions, and fix case-sensitive match sorting, ReDoS-prone highlight regexes, alias/settings refresh, generator cache lockups, and history loading edge cases
+- fix: prevent `ecterm` crashes on invalid UTF-8 pastes, deadlocks on dense OSC 697 bursts, input wedges on high bytes, and wrong backspace counts for CJK/emoji text; fix non-ASCII hex/help-parser panics, unwritable-path loop in `FileIntegration`, atomic shell rc writes, local command timeouts, shell init escaping, and dashboard deep links when the window is closed
+- fix: fix macOS FFI memory safety issues in the input method helper (`nil` ObjC client/bundle ID handling, retaining `IMKServer`, avoiding KVO recursion), `WindowServer`/`AXObserver` teardown, Core Foundation ownership of `kTISPropertyBundleID`, null `CGWindowListCopyWindowInfo` checks, and `autoreleasepool` leaks during file icon lookup
+- fix: cap local IPC message sizes at 16 MiB, enforce `0o600` socket permissions and same-user peer UID checks, require handshake before `PostExec`, stop logging handshake secrets, and close bypasses in `check-spec-commands.ts`
+
 ## v2.10.0 - 2026-11-30
 
 - new: a command without built-in completions gets its subcommands and options from its own `--help`, read once per installed version. Only compiled programs and Python, Node or Ruby scripts are run, never macOS system tools. Turn it off with "Learn Commands From Their Help" in Settings › Autocomplete (#280)

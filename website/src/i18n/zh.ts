@@ -18,7 +18,7 @@ const featureDataZh: Array<Omit<Feature, "glyph">> = [
   },
   {
     title: "数百种 CLI",
-    desc: "开箱即用地支持 git、npm、docker、cargo、aws、kubectl 等大量常用工具的补全规格",
+    desc: "开箱即用地支持 git、npm、docker、cargo、gh、kubectl 等大量常用工具的补全规格",
   },
   {
     title: "原生浮层",
@@ -97,7 +97,7 @@ const faqsZh: Faq[] = [
   {
     question: "Easy Complete 支持哪些终端?",
     answer:
-      "Easy Complete 支持 Ghostty、Otty、Kitty、WezTerm、Alacritty、Zed、iTerm2、Apple Terminal、VS Code(含 Cursor、Windsurf 与 Trae)、Kiro、Orca、Antigravity IDE、ChatGPT(Codex)以及 JetBrains 系 IDE 终端。其中 Kiro 在 v2.4.0 加入",
+      "Easy Complete 支持 Ghostty、Otty、Kitty、WezTerm、Alacritty、Zed、Herdr、iTerm2、Apple Terminal、VS Code(含 Cursor、Windsurf 与 Trae)、Kiro、Orca、Antigravity IDE、ChatGPT(Codex)以及 JetBrains 系 IDE 终端。其中 Orca 与 Antigravity IDE 在 v2.9.0 加入",
   },
   {
     question: "如何安装 Easy Complete?",
@@ -119,8 +119,8 @@ const processesZh: Process[] = [
   },
   {
     bin: "ec",
-    crate: "q_cli",
-    role: "命令行入口——setup、integrations、diagnostic、settings 等子命令",
+    crate: "ec_cli",
+    role: "命令行入口——integrations、doctor、diagnostic、settings、uninstall 等子命令",
   },
 ];
 
@@ -131,6 +131,7 @@ const NOTE_ZH: Record<string, string> = {
   WezTerm: "同时识别 wezterm 与 wezterm-gui；远程 SSH 多路复用域需在远端安装 Shell 集成",
   Alacritty: "随附输入法跟踪，支持在 tmux 窗格内工作；复用旧会话时新开一个 tmux 窗口即可加载",
   Zed: "仅作用于内置终端面板，与 Zed 自身的编辑器补全和代码预测互不干扰",
+  Herdr: "herdr 智能体多路复用器的 GPUI 客户端，通过随附输入法跟踪光标",
   "JetBrains IDEs": "覆盖 JetBrains 全系 IDE 的内置终端",
   "ChatGPT (Codex)": "ChatGPT.app 里的 Codex 终端会话,通过 xterm.js 光标定位",
   Kiro: "基于 VS Code 的 IDE 的内置终端,通过 xterm.js 光标定位",
@@ -209,7 +210,7 @@ const docSectionsZh: DocSection[] = [
   },
 ];
 
-const NEW_TERMINAL_NAMES_ZH = "Kiro";
+const NEW_TERMINAL_NAMES_ZH = "Orca 与 Antigravity IDE";
 
 export const homeCopyZh: HomeCopy = {
   heroHeading: "为 macOS 终端而生的自动补全",
@@ -233,9 +234,9 @@ export const homeCopyZh: HomeCopy = {
 
   terminalsLabel: "支持的终端",
   terminalsHeading: "你在哪儿敲命令,它就在哪儿",
-  terminalsNewPrefix: "v2.4.0 新增:",
+  terminalsNewPrefix: "v2.9.0 新增:",
   terminalsBody:
-    "Kiro 的内置终端也能用上补全,弹窗和 VS Code 里一样跟随它的 xterm.js 光标。其余终端继续依靠首次启动时自动安装的 Shell 集成工作。",
+    "Orca 与 Antigravity IDE 的内置终端也能用上补全,弹窗和 VS Code 里一样跟随它们的 xterm.js 光标。其余终端继续依靠首次启动时自动安装的 Shell 集成工作。",
   terminalsLinkLabel: "查看完整支持列表",
   terminalsLinkSuffix: "。",
   terminalGuideTitle: (name) => `${name} 自动补全配置指南`,
@@ -284,9 +285,9 @@ export const docsCopyZh: DocsCopy = {
   trackingColumn: "光标跟踪",
   notesColumn: "说明",
   newBadge: "新增",
-  terminalsCalloutLead: `v2.4.0 新增 —— ${NEW_TERMINAL_NAMES_ZH}。`,
+  terminalsCalloutLead: `v2.9.0 新增 —— ${NEW_TERMINAL_NAMES_ZH}。`,
   terminalsCalloutBody:
-    "基于 VS Code 的 IDE Kiro 现已被识别为受支持的终端。它的内置终端通过 xterm.js 光标定位跟踪,与 VS Code 走同一条路径,无需额外配置",
+    "Orca 与 Antigravity IDE 现已被识别为受支持的终端。它们的内置终端通过 xterm.js 光标定位跟踪,与 VS Code 走同一条路径,无需额外配置",
   docSections: docSectionsZh,
   terminalSupport: terminalSupportZh,
 };

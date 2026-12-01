@@ -80,11 +80,19 @@ function canonicalRedirect(url: URL, origin: string): Response | undefined {
   return Response.redirect(`${origin}${canonical}${url.search}`, 301);
 }
 
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+
 function textResponse(body: string, contentType: string): Response {
   return new Response(body, {
     headers: {
       "Cache-Control": "public, max-age=3600",
       "Content-Type": contentType,
+      ...SECURITY_HEADERS,
     },
   });
 }
@@ -146,6 +154,9 @@ export default {
       "Cache-Control",
       response.ok ? "public, max-age=300" : "no-store"
     );
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      headers.set(name, value);
+    }
 
     const body = (await response.text()).replaceAll("__SITE_ORIGIN__", origin);
 

@@ -102,7 +102,7 @@ const NETWORK_REQUESTS: Array<{ source: string; target: string; off: string }> =
     {
       source: "Dynamic completions",
       target:
-        "A few completion specs look up live data while you type. The npm, pnpm, yarn, bun, ni and similar specs send the package name you are typing to api.npms.io and registry.npmjs.org; cargo sends it to crates.io. This happens before you press Enter, and a private registry setting does not redirect it",
+        "A few completion specs look up live package or version data while you type: npm, pnpm, yarn, bun, ni, rush, mgnl, expo and expo-cli contact api.npms.io or registry.npmjs.org; cargo contacts crates.io; deno and deployctl contact deno.land; elm and elm-json contact the Elm package registry; composer contacts Packagist; dotnet contacts NuGet; dapr contacts Docker Hub; spring contacts start.spring.io; degit, ns, stepzen, shadcn-ui and rustup contact GitHub. This happens before you press Enter, and a private registry setting does not redirect it",
       off: `ec settings autocomplete.disableForCommands '["pnpm","npm"]'`,
     },
     {
@@ -116,6 +116,12 @@ const NETWORK_REQUESTS: Array<{ source: string; target: string; off: string }> =
       target:
         "Opens a GitHub issue form in your browser, pre-filled with diagnostics: app and macOS versions, hardware, shell, terminal and which ec doctor checks pass, with your username masked. Nothing is posted until you submit it",
       off: "Only runs when you invoke it",
+    },
+    {
+      source: "This website",
+      target:
+        "a.emmmm.dev (our PostHog proxy for easy-complete.emmmm.dev) — anonymous page views and download, GitHub, and Homebrew-copy button events (with locale and placement) on the website only, separate from the macOS app",
+      off: "Standard browser content blockers",
     },
   ];
 

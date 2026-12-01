@@ -8,7 +8,7 @@ const HREFLANG: Record<Locale, string> = {
 };
 
 export const SITE_NAME = "Easy Complete";
-/** Keep in sync with the workspace `Cargo.toml` version on each release. */
+/** Latest stable release version, matching the releases/latest DMG link. */
 export const APP_VERSION = "2.10.0";
 export const HOME_TITLE = "Easy Complete — macOS Terminal Autocomplete";
 export const HOME_DESCRIPTION =

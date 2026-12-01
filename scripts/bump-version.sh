@@ -30,12 +30,21 @@ for pkg in dashboard-app autocomplete-app; do
   sed -i '' "s/\"version\": \".*\"/\"version\": \"$VERSION\"/" "$PKG_JSON"
 done
 
+# Same pattern release.yml uses to publish a tag as a prerelease.
+IS_PRERELEASE=false
+if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)(\.[0-9A-Za-z-]+)*$ ]]; then
+  IS_PRERELEASE=true
+fi
+
 # App version published in the website's SoftwareApplication structured data.
-sed -i '' \
-  "s/^export const APP_VERSION = \".*\";$/export const APP_VERSION = \"$VERSION\";/" \
-  "$REPO_DIR/website/src/seo.tsx"
-grep -qxF "export const APP_VERSION = \"$VERSION\";" "$REPO_DIR/website/src/seo.tsx" \
-  || { echo "Failed to update website/src/seo.tsx" >&2; exit 1; }
+# Prereleases do not update releases/latest, so keep the website on the latest stable version.
+if [ "$IS_PRERELEASE" = false ]; then
+  sed -i '' \
+    "s/^export const APP_VERSION = \".*\";$/export const APP_VERSION = \"$VERSION\";/" \
+    "$REPO_DIR/website/src/seo.tsx"
+  grep -qxF "export const APP_VERSION = \"$VERSION\";" "$REPO_DIR/website/src/seo.tsx" \
+    || { echo "Failed to update website/src/seo.tsx" >&2; exit 1; }
+fi
 
 # Refresh Cargo.lock so the bumped workspace versions are reflected there too.
 # Without this the release commit ships a stale lock and CI's
@@ -56,8 +65,7 @@ echo "Done. Next steps:"
 BRANCH="chore/release-${VERSION}"
 STEP=1
 # Prereleases get no CHANGELOG section (see AGENTS.md); the stable release covers them.
-# Same pattern release.yml uses to publish a tag as a prerelease.
-if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)(\.[0-9A-Za-z-]+)*$ ]]; then
+if [ "$IS_PRERELEASE" = true ]; then
   echo "  (prerelease: leave ## Unreleased in CHANGELOG as it is; the release workflow ships its entries as the notes)"
 else
   echo "  ${STEP}. Rename ## Unreleased to ## v${VERSION} - $(date +%Y-%m-%d) in both CHANGELOG.md (English) and CHANGELOG.zh-CN.md (Chinese)"

@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 type ItemKind = "sub" | "flag" | "arg" | "val";
 
@@ -215,11 +221,26 @@ function buildTimeline(): { frames: Frame[]; restIndex: number } {
   return { frames: F, restIndex };
 }
 
-function prefersReducedMotion(): boolean {
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+function subscribeReducedMotion(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined" || !window.matchMedia) {
+    return () => {};
+  }
+  const mql = window.matchMedia(REDUCED_MOTION_QUERY);
+  mql.addEventListener("change", onStoreChange);
+  return () => mql.removeEventListener("change", onStoreChange);
+}
+
+function getReducedMotionSnapshot(): boolean {
   return (
     typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    window.matchMedia?.(REDUCED_MOTION_QUERY).matches
   );
+}
+
+function getReducedMotionServerSnapshot(): boolean {
+  return false;
 }
 
 interface TerminalProps {
@@ -229,8 +250,12 @@ interface TerminalProps {
 
 export function Terminal({ showKeys = true, demoSpeed = 1 }: TerminalProps) {
   const { frames, restIndex } = useMemo(buildTimeline, []);
-  const reduceMotion = useMemo(prefersReducedMotion, []);
-  const [f, setF] = useState(() => (reduceMotion ? restIndex : 0));
+  const reduceMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot,
+  );
+  const [f, setF] = useState(0);
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -244,7 +269,7 @@ export function Terminal({ showKeys = true, demoSpeed = 1 }: TerminalProps) {
     return () => window.clearTimeout(timer.current);
   }, [f, frames, demoSpeed, reduceMotion]);
 
-  const frame = frames[f] ?? frames[0];
+  const frame = frames[reduceMotion ? restIndex : f] ?? frames[0];
   const cap = (active: boolean) =>
     [
       "inline-flex items-center justify-center min-w-8 h-7 px-2",

@@ -4,16 +4,13 @@
 
 ## Unreleased
 
-- 变更：去重别名补全 spec 与共享 Git 生成器以精简安装包体积，改为纯 Rust 写入输入法集成配置（不再调用 Python），并复用遥测 HTTP 客户端且在离线时提前终止重试
-- 修复：非开发者模式下不再自动加载任意工作目录中的 `.fig/autocomplete/build/` 本地脚本，并移除补全浮层未使用的 `window.figApiBindings` 全局暴露
-- 修复：收紧 WebView 导航、Origin 校验与按窗口隔离的 API 权限，限制历史查询仅允许只读 SQL，并修复 `ec debug fix-permissions` 跟随符号链接的问题
-- 修复：`scripts/uninstall.sh` 不再中途杀掉当前终端所在的 `ecterm` 会话，修复 `TMPDIR` 未定义时的退出/路径风险，并保留 dotfiles 符号链接与权限
-- 修复：修复空环境变量赋值（如 `FOO=`）或原型属性名（如 `toString`）导致 shell 解析崩溃的问题、修复下标赋值索引错位，以及防止 `filterTemplateSuggestions` 污染后续命令的文件补全过滤
-- 修复：修复在设置中保存列表项（如禁用命令列表）误报“保存失败”、切换语言时闪回权限检查页，以及修复安装失败后错误信息被瞬间清空的问题
-- 修复：为 `splitOn` 脚本补全恢复特殊字符转义，修复数字快捷键选词（`selectSuggestion1..10`）失效、按键监听高频重挂、大小写精确排序写反、高亮正则回溯、alias/设置不及时刷新、生成器缓存报错锁死以及历史加载边界崩溃问题
-- 修复：修复 `ecterm` 在非法 UTF-8 粘贴时越界崩溃、连续 OSC 697 自死锁、高位字节卡死输入及中文/Emoji 退格多删问题；修复非 ASCII 颜色/`--help` 解析崩溃、`FileIntegration` 死循环、shell rc 原子写入、本地命令超时/清理、`ec init` 变量转义以及设置窗口关闭时 `ec://dashboard/...` 深链被忽略的问题
-- 修复：修复 macOS FFI 内存安全与泄漏问题，包括输入法辅助进程空指针/过早释放 `IMKServer`/KVO 递归、`WindowServer`/`AXObserver` 跨线程释放、`kTISPropertyBundleID` Core Foundation 所有权、`CGWindowListCopyWindowInfo` 空指针检查以及文件图标查询的 `autoreleasepool` 泄漏
-- 修复：为本地 IPC 帧增加 16 MiB 上限、服务端强制设置 `0o600` 权限并校验同用户 UID、要求 `PostExec` 前必须完成握手且不再打印握手密钥，同时封堵 `check-spec-commands.ts` 的命令绕过漏洞
+- 变更：安装包更小，设置输入法不再调用 Python
+- 修复：同一台 Mac 上的其他用户无法再连接 Easy Complete；项目里 `.fig/autocomplete/build/` 下的补全脚本只在开发者模式下加载，在下载来的仓库里打开终端不会运行它们
+- 修复：数字键选词恢复正常，大小写完全匹配的结果重新排在前面，脚本补全插入的文本会转义特殊字符
+- 修复：在设置里保存列表项（如禁用命令列表）不再误报“保存失败”，切换 Dashboard 语言时不再闪现权限页
+- 修复：在 `ecterm` 里删除中文或 Emoji 时退格不再多删；设置窗口关闭时，`ec://dashboard/...` 链接也能打开它
+- 修复：`ecterm`（粘贴非法 UTF-8、大量连续输出）、输入法辅助进程，以及 `FOO= cmd` 这类命令的补全中的崩溃和卡死
+- 修复：`scripts/uninstall.sh` 不再关掉它所在的终端，并保留软链接形式的 shell 配置文件
 
 ## v2.10.0 - 2026-11-30
 

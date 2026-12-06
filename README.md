@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>IDE-style inline autocomplete for your macOS terminal.</b><br/>
-  An open-source, Fig-style completion engine for <code>zsh</code>, <code>bash</code> & <code>fish</code>.
+  An open-source, local-first, Fig-style completion engine for <code>zsh</code>, <code>bash</code> & <code>fish</code>.
 </p>
 
 <p align="center">
@@ -29,28 +29,28 @@
   <b>English</b> · <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
-**Easy Complete** gives your shell fish-style suggestions for hundreds of CLIs (`git`,
-`npm`, `docker`, `cargo`, …) — subcommands, flags, arguments and file paths, rendered in a
-native overlay that follows your cursor. A lightweight, local-first alternative to Fig.
-
-Completion runs on-device, with no account and no AI requests. Anonymous usage statistics
-(never command content) can be turned off with `ec telemetry disable`; the
-[Privacy page](https://easy-complete.emmmm.dev/privacy-policy) describes the main network
-requests and how to disable them.
+**Easy Complete** brings structured command completions — subcommands, flags, arguments,
+branches, scripts, and file paths — to your terminal in a native popup that follows your
+cursor. Completions are computed locally on your Mac — no sign-in required, and **your
+command history is never recorded or uploaded** (only a few specs, such as `npm`, query
+package registries online for package names). Anonymous usage statistics also never include
+command content and can be turned off with `ec telemetry disable`; see the
+[Privacy page](https://easy-complete.emmmm.dev/privacy-policy) for details.
 
 <p align="center">
-  <img src="./.github/media/screenshot.png" alt="Easy Complete autocomplete in action">
+  <img src="./.github/media/demo.webp" alt="Easy Complete autocomplete in action" width="820">
 </p>
 
 ## ✨ Features
 
-- **IDE-style inline completions** for hundreds of CLIs, in a native overlay that follows
-  your terminal cursor.
-- **Ready out of the box** — completions for every supported CLI come with the app, so
-  there is nothing to download or configure.
-- **Works where you already type** — standalone terminals, IDE terminals, tmux and Zellij
+- **Hundreds of CLIs, ready out of the box** — completion specs for `git`, `docker`, `npm`,
+  `pnpm`, `cargo`, `kubectl`, `gh`, and hundreds more are bundled with the app, with nothing
+  to download or configure.
+- **Learns unknown CLIs from `--help`** — for commands without a bundled spec, Easy Complete
+  parses `--help` locally and caches the result per installed version.
+- **Works where you already type** — standalone terminals, IDE terminals, tmux, and Zellij
   (see [Supported terminals](#supported-terminals)).
-- **`zsh`, `bash` and `fish`** — shell integration is installed and managed for you.
+- **`zsh`, `bash`, and `fish`** — shell integration is installed and managed automatically.
 
 ## 📦 Getting started
 
@@ -144,27 +144,21 @@ See the [docs](https://easy-complete.emmmm.dev/docs) for more troubleshooting.
 ec uninstall
 ```
 
-This removes everything Easy Complete installed: the shell and terminal integrations, the
-command-line tools, the input method (only Easy Complete's own input source), the login item,
-the preferences, the Accessibility permission, caches and application data, and then the app itself.
-Run `exec $SHELL` afterwards.
-
-If you installed with Homebrew, `ec uninstall` in v2.9.0 and later also removes the cask. If
-`brew list --cask` still shows `easy-complete` afterwards (always the case on v2.8.0 and
-earlier), remove it yourself:
-
-```bash
-brew uninstall --zap --cask chen86860/tap/easy-complete
-```
+This removes everything Easy Complete installed: shell and terminal integrations, CLI tools,
+the input method (Easy Complete's own input source only), login item, preferences,
+Accessibility permission, caches, application data, Homebrew cask (v2.9.0+), and the app
+itself. Run `exec $SHELL` afterwards. (On v2.8.0 or earlier, also run
+`brew uninstall --zap --cask chen86860/tap/easy-complete` if installed via Homebrew.)
 
 ## 🤔 Why Easy Complete?
 
 Fig shut down on September 1, 2024, and its autocomplete moved into Amazon Q Developer CLI,
-which needs an AWS sign-in. Easy Complete keeps only the completion part, as an open-source
-app that runs on your Mac:
+which requires an AWS sign-in. Easy Complete keeps only the completion part, as an
+open-source app that runs on your Mac:
 
 - **No account** — install it and start typing.
-- **Completion only** — no AI chat. A few specs (such as `npm`) look up package names online;
+- **Focused on completion** — strips out Amazon Q's sign-in and cloud AI features, keeping
+  only fast, local autocomplete. A few specs (such as `npm`) look up package names online;
   see the [Privacy page](https://easy-complete.emmmm.dev/privacy-policy) for details.
 - **Built on Fig's specs** — completions start from Fig's MIT-licensed spec collection (see
   [Acknowledgements](#-acknowledgements)).

@@ -31,9 +31,9 @@
 
 **Easy Complete** brings structured command completions — subcommands, flags, arguments,
 branches, scripts, and file paths — to your terminal in a native popup that follows your
-cursor. Completions are computed locally on your Mac: no sign-in required, and your commands
-never leave your machine. Anonymous usage statistics (never command content) can be turned
-off with `ec telemetry disable`; see the
+cursor. Completions are computed locally on your Mac — no sign-in required, and **your
+commands are never uploaded or leave your machine**. Anonymous usage statistics (never
+command content) can be turned off with `ec telemetry disable`; see the
 [Privacy page](https://easy-complete.emmmm.dev/privacy-policy) for details.
 
 <p align="center">

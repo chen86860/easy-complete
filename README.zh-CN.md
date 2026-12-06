@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>为 macOS 终端打造的 IDE 风格行内自动补全。</b><br/>
-  一款开源、纯本地、Fig 风格的命令行补全引擎，支持 <code>zsh</code>、<code>bash</code> 与 <code>fish</code>。
+  一款开源、本地优先、Fig 风格的命令行补全引擎，支持 <code>zsh</code>、<code>bash</code> 与 <code>fish</code>。
 </p>
 
 <p align="center">
@@ -29,12 +29,9 @@
   <a href="./README.md">English</a> · <b>简体中文</b>
 </p>
 
-**Easy Complete** 在你输入 `git`、`npm`、`docker`、`cargo` 等数百种命令行工具时，提供类似
-fish shell 的建议——子命令、选项、参数和文件路径，以跟随光标的原生浮层呈现。一款轻量、
-本地优先的 Fig 替代品。
-
-补全在本机运行，无需账号，也没有 AI 请求。匿名使用统计（绝不包含命令内容）可通过
-`ec telemetry disable` 关闭；主要的联网请求及其关闭方式见
+**Easy Complete** 以跟随终端光标的原生浮层，为你提供结构化的命令补全——子命令、选项、参数、
+Git 分支、项目脚本与文件路径一目了然。所有补全均在本机计算，无需账号，也不会上传你输入的命令。
+匿名使用统计（绝不包含命令内容）可通过 `ec telemetry disable` 关闭；联网说明与关闭方式见
 [隐私页面](https://easy-complete.emmmm.dev/privacy-policy)。
 
 <p align="center">
@@ -43,8 +40,10 @@ fish shell 的建议——子命令、选项、参数和文件路径，以跟随
 
 ## ✨ 功能特性
 
-- **IDE 风格的行内补全** —— 覆盖数百种 CLI，以跟随终端光标的原生浮层呈现。
-- **开箱即用** —— 所有支持的命令行工具的补全都随应用附带，无需额外下载或配置。
+- **开箱即用，覆盖数百种 CLI** —— `git`、`docker`、`npm`、`pnpm`、`cargo`、`kubectl`、`gh` 等
+  数百种命令行工具的补全都随应用内置，无需额外下载或配置。
+- **自动从 `--help` 学习未知命令** —— 没有内置 spec 的 CLI，会在本地解析其 `--help` 输出并按
+  安装版本缓存，立即可用。
 - **兼容你正在用的终端** —— 独立终端、IDE 内置终端、tmux 与 Zellij 均可用
   （见[受支持的终端](#受支持的终端)）。
 - **支持 `zsh`、`bash` 与 `fish`** —— Shell 集成由应用自动安装与维护。
@@ -139,15 +138,9 @@ ec uninstall
 ```
 
 它会移除 Easy Complete 安装的全部内容：Shell 与终端集成、命令行工具、输入法（只移除 Easy
-Complete 自己的输入源）、登录项、偏好设置、辅助功能权限、缓存和应用数据，最后删除应用本身。完成后运行
-`exec $SHELL`。
-
-如果是用 Homebrew 安装的，v2.9.0 及以上版本的 `ec uninstall` 会一并移除 cask。如果之后
-`brew list --cask` 里还有 `easy-complete`（v2.8.0 及更早版本一定会有），手动移除：
-
-```bash
-brew uninstall --zap --cask chen86860/tap/easy-complete
-```
+Complete 自己的输入源）、登录项、偏好设置、辅助功能权限、缓存和应用数据、Homebrew cask
+（v2.9.0+），最后删除应用本身。完成后运行 `exec $SHELL`。（v2.8.0 及更早版本若通过 Homebrew
+安装，需再执行 `brew uninstall --zap --cask chen86860/tap/easy-complete`。）
 
 ## 🤔 为什么选择 Easy Complete？
 
@@ -155,8 +148,8 @@ Fig 已于 2024 年 9 月 1 日停止服务，它的自动补全并入了需要�
 CLI。Easy Complete 只保留补全这一部分，做成一款在你的 Mac 本机运行的开源应用：
 
 - **无需账号** —— 装好就能用。
-- **只做补全** —— 没有 AI 对话。少数 spec（如 `npm`）会联网查询包名，详见
-  [隐私页面](https://easy-complete.emmmm.dev/privacy-policy)。
+- **专注补全** —— 去掉了 Amazon Q 的账号体系与云端 AI 功能，只保留轻快的本地补全体验。少数
+  spec（如 `npm`）会按需联网查询包名，详见[隐私页面](https://easy-complete.emmmm.dev/privacy-policy)。
 - **沿用 Fig 的 spec** —— 补全规则来自 Fig 以 MIT 许可证发布的 spec 集合（见[致谢](#-致谢)）。
 
 ## 🤝 参与贡献

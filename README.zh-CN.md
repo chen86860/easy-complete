@@ -38,7 +38,7 @@ fish shell 的建议——子命令、选项、参数和文件路径，以跟随
 [隐私页面](https://easy-complete.emmmm.dev/privacy-policy)。
 
 <p align="center">
-  <img src="./.github/media/demo.gif" alt="Easy Complete 自动补全效果" width="820">
+  <img src="./.github/media/demo.webp" alt="Easy Complete 自动补全效果" width="820">
 </p>
 
 ## ✨ 功能特性

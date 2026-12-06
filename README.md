@@ -39,7 +39,7 @@ Completion runs on-device, with no account and no AI requests. Anonymous usage s
 requests and how to disable them.
 
 <p align="center">
-  <img src="./.github/media/demo.gif" alt="Easy Complete autocomplete in action" width="820">
+  <img src="./.github/media/demo.webp" alt="Easy Complete autocomplete in action" width="820">
 </p>
 
 ## ✨ Features

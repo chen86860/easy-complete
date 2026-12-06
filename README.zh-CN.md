@@ -30,9 +30,9 @@
 </p>
 
 **Easy Complete** 以跟随终端光标的原生浮层，为你提供结构化的命令补全——子命令、选项、参数、
-Git 分支、项目脚本与文件路径一目了然。所有补全均在本机计算，无需账号，**永不上传你输入的任何命令内容**。
-匿名使用统计（绝不包含命令内容）可通过 `ec telemetry disable` 关闭；联网说明与关闭方式见
-[隐私页面](https://easy-complete.emmmm.dev/privacy-policy)。
+Git 分支、项目脚本与文件路径一目了然。补全在本机计算，无需账号，**不会记录或上传你的命令历史**
+（仅少数如 `npm` 的 spec 会按需联网查询包名）。匿名使用统计同样绝不包含命令内容，可通过
+`ec telemetry disable` 关闭；完整联网说明见[隐私页面](https://easy-complete.emmmm.dev/privacy-policy)。
 
 <p align="center">
   <img src="./.github/media/demo.webp" alt="Easy Complete 自动补全效果" width="820">

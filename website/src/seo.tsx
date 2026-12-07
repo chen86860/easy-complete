@@ -9,7 +9,7 @@ const HREFLANG: Record<Locale, string> = {
 
 export const SITE_NAME = "Easy Complete";
 /** Latest stable release version, matching the releases/latest DMG link. */
-export const APP_VERSION = "2.10.0";
+export const APP_VERSION = "2.11.0";
 export const HOME_TITLE = "Easy Complete — macOS Terminal Autocomplete";
 export const HOME_DESCRIPTION =
   "Easy Complete adds IDE-style inline autocomplete to your macOS terminal. Fast, local, open source, and built for git, npm, docker, cargo, and more.";

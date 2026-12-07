@@ -4,16 +4,13 @@
 
 ## Unreleased
 
-- change: shrink the bundled completion specs by deduplicating alias specs and shared git generators, install the macOS input method integration natively without spawning Python, and reuse the telemetry HTTP client with early offline stop
-- fix: stop auto-loading `.fig/autocomplete/build/` scripts from untrusted working directories outside developer mode, and remove the unused `window.figApiBindings` global in the autocomplete overlay
-- fix: tighten WebView navigation, CORS origin checks, and per-window API permissions, require read-only SQL in history queries, and avoid following symlinks in `ec debug fix-permissions`
-- fix: keep `scripts/uninstall.sh` from killing the active `ecterm` terminal session, crashing when `TMPDIR` is unset, or replacing symlinked shell rc files
-- fix: prevent shell-parser crashes on empty env assignments (`FOO=`) or prototype property names (`toString`), fix subscript assignment offsets, and stop `filterTemplateSuggestions` from leaking across commands
-- fix: stop reporting "Error saving" when saving list settings (such as disabled commands), stop flashing the permission gate when switching dashboard language, and keep install error details visible after a failed repair
-- fix: escape `splitOn` script suggestions on insertion, fix number-key suggestion shortcuts (`selectSuggestion1..10`), stabilize keypress/cache subscriptions, and fix case-sensitive match sorting, ReDoS-prone highlight regexes, alias/settings refresh, generator cache lockups, and history loading edge cases
-- fix: prevent `ecterm` crashes on invalid UTF-8 pastes, deadlocks on dense OSC 697 bursts, input wedges on high bytes, and wrong backspace counts for CJK/emoji text; fix non-ASCII hex/help-parser panics, unwritable-path loop in `FileIntegration`, atomic shell rc writes, local command timeouts, shell init escaping, and dashboard deep links when the window is closed
-- fix: fix macOS FFI memory safety issues in the input method helper (`nil` ObjC client/bundle ID handling, retaining `IMKServer`, avoiding KVO recursion), `WindowServer`/`AXObserver` teardown, Core Foundation ownership of `kTISPropertyBundleID`, null `CGWindowListCopyWindowInfo` checks, and `autoreleasepool` leaks during file icon lookup
-- fix: cap local IPC message sizes at 16 MiB, enforce `0o600` socket permissions and same-user peer UID checks, require handshake before `PostExec`, stop logging handshake secrets, and close bypasses in `check-spec-commands.ts`
+- change: the app is smaller, and setting up the input method no longer runs Python
+- fix: other users on the same Mac can no longer connect to Easy Complete, and completion scripts in a project's `.fig/autocomplete/build/` folder load only in developer mode, so opening a terminal in a downloaded repository can't run them
+- fix: number keys pick a suggestion again, exact-case matches sort first again, and text inserted by script-based suggestions has its special characters escaped
+- fix: saving a list setting, such as disabled commands, no longer reports "Error saving", and switching the dashboard language no longer flashes the permission screen
+- fix: Backspace in `ecterm` deletes the right amount after Chinese text or emoji, and `ec://dashboard/...` links open the settings window even when it is closed
+- fix: crashes and freezes in `ecterm` (pasting invalid UTF-8, bursts of output), in the input method helper, and in suggestions for commands such as `FOO= cmd`
+- fix: `scripts/uninstall.sh` no longer closes the terminal it runs in, and keeps shell config files that are symlinks
 
 ## v2.10.0 - 2026-11-30
 

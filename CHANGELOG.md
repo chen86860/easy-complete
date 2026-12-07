@@ -2,7 +2,7 @@
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
-## Unreleased
+## v2.11.0 - 2026-12-07
 
 - change: the app is smaller, and setting up the input method no longer runs Python
 - fix: other users on the same Mac can no longer connect to Easy Complete, and completion scripts in a project's `.fig/autocomplete/build/` folder load only in developer mode, so opening a terminal in a downloaded repository can't run them

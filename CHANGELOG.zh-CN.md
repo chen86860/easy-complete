@@ -2,7 +2,7 @@
 
 [English](./CHANGELOG.md) · **简体中文**
 
-## Unreleased
+## v2.11.0 - 2026-12-07
 
 - 变更：安装包更小，设置输入法不再调用 Python
 - 修复：同一台 Mac 上的其他用户无法再连接 Easy Complete；项目里 `.fig/autocomplete/build/` 下的补全脚本只在开发者模式下加载，在下载来的仓库里打开终端不会运行它们

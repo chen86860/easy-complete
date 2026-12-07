@@ -52,8 +52,9 @@ pnpm lint
 pnpm lint:fix
 
 # Run tests (Vitest)
-pnpm test
-pnpm test:ci   # with coverage
+pnpm exec vitest run   # single run (non-interactive / CI)
+pnpm test              # watch mode
+pnpm test:ci           # with coverage
 ```
 
 TypeScript is linted and formatted with biome. The root `biome.json` covers `api-bindings`, `api-bindings-wrappers`, `autocomplete-app`, `autocomplete-parser`, `dashboard-app`, `shared` and `shell-parser`; `packages/autocomplete-specs` has its own `biome.json` (formatter only). The forked Fig libraries are not linted.
@@ -140,6 +141,8 @@ Three cooperating native processes communicate via Unix domain sockets (protobuf
 
 The autocomplete overlay and dashboard are React + Tailwind apps in `packages/autocomplete-app` and `packages/dashboard-app`. In production they are served from `Contents/Resources/{autocomplete,dashboard}/`. In dev, Vite serves them on localhost and `fig_desktop` connects to that instead. Both are served over the `ecresource://localhost` custom protocol (`fig_desktop/src/protocol/resource.rs`), which falls back to `index.html` for extension-less paths so SPA routes like `/about` work.
 
+WebView↔native API requests are isolated per window in `validate_window_request` (`fig_desktop/src/request/mod.rs`): `RunProcessRequest`, `InsertTextRequest`, and read-only filesystem calls are restricted to `AUTOCOMPLETE_ID`; `InstallRequest`, onboarding, external URLs, and update checks are restricted to `DASHBOARD_ID`; `WriteFileRequest`, `CreateDirectoryRequest`, and `HistoryQueryRequest` are denied for all windows.
+
 ### WebView Lifecycle
 
 Neither webview is built at startup. `AutocompleteLifecycle` in `fig_desktop/src/webview/mod.rs` creates and releases them on demand:
@@ -172,7 +175,7 @@ The product website under `website/src` uses Tailwind CSS v4. When editing it:
 
 ### Bundled Specs
 
-Completion specs are **bundled into the `.app` at build time**, not fetched at runtime. `scripts/sync-bundled-specs.mjs` assembles them into `build/specs/`, which `build-app.sh` copies to `Contents/Resources/specs/`. `build/specs/` is build output and git-ignored: `build-app.sh` regenerates it on every build and CI on every pull request. At runtime the `spec://localhost/<name>.js` custom protocol (`fig_desktop/src/protocol/spec.rs`) reads these local files only — there is **no network fallback**, so a spec absent from the bundle simply has no completion.
+Completion specs are **bundled into the `.app` at build time**, not fetched at runtime. `scripts/sync-bundled-specs.mjs` assembles them into `build/specs/`, which `build-app.sh` copies to `Contents/Resources/specs/`. `build/specs/` is build output and git-ignored: `build-app.sh` regenerates it on every build and CI on every pull request. At runtime the `spec://localhost/<name>.js` custom protocol (`fig_desktop/src/protocol/spec.rs`) reads these local files only — there is **no network fallback**; commands absent from the bundle fall back to local `--help` parsing (see below).
 
 **Source.** The specs live in this repository under `packages/autocomplete-specs` (TypeScript in `src/`, icons in `icons/`, remote images specs reference cached in `icons/remote/`). They were forked from [withfig/autocomplete](https://github.com/withfig/autocomplete) and maintained in [chen86860/autocomplete-specs](https://github.com/chen86860/autocomplete-specs) until its 3.1.3 release, which moved here without its git history. `scripts/sync-bundled-specs.mjs` builds that package (`pnpm --filter @easy-complete/autocomplete-specs... build`), copies `build/*.js` and the referenced `icons/*.png` into `build/specs`, then derives `index.json` from the bundled file tree.
 
@@ -244,3 +247,14 @@ There is no spec for the AWS CLI or the Azure CLI. Their specs (`aws`, 419 files
 - IME symlink target: `~/Library/Input Methods/EasyCompleteInputMethod.app`
 - HIToolbox prefs (`com.apple.HIToolbox`) must include the IME bundle ID for Ghostty/Kitty cursor following to work
 - `TISCreateInputSourceList` returns NULL when called without NSApplication; always call TIS APIs via `run_on_main` or from within the IME process itself
+
+## Engineering Checklist (Common Pitfalls)
+
+Before opening a PR that touches the parser, spec loader, `help_spec`, caching, or WebView/native bridge, verify these invariants:
+
+- **Trace recursive calls and upstream caches.** `parseArgumentsCached` recurses on `loadSpec` targets (e.g., `docker compose` → `docker-compose`) and short-circuits on `parseArgumentsCache` before reaching `loadSubcommandCached`. Any top-level command filter must check `startIndex === 0 && !specLocations` and run before the parser-cache return.
+- **Invalidate both disk and WebView in-memory caches.** Deleting files under `~/Library/Caches/easy-complete/` is not enough while the autocomplete WebView is alive (`specCache`, `misses`, parser caches stay warm). Broadcast the existing `"clear-cache"` event to `AUTOCOMPLETE_ID` whenever disk caches are cleared.
+- **Keep fail-open vs. fail-closed explicit.** Optional discovery helpers (command availability, shell function lookup) return `null` on timeout/error; never fold `null` into `false` via optional chaining (`functions?.has(name)`). Only reject when discovery succeeded affirmatively.
+- **Apply execution safety checks to every spawned binary.** In `help_spec`, any shim manager (`mise`, `volta`, `asdf`, etc.) or resolved target must pass `Executable::inspect` + `is_safe()` + `!is_dispatcher(...)` before spawning — never execute an unvalidated `PATH` entry.
+- **Clean up child process groups before joining pipes.** Spawned helpers use `.process_group(0)`; always kill the process group before `join()`ing stdout/stderr reader threads so a lingering descendant holding the pipe open cannot block indefinitely.
+- **Respect POSIX `PATH` and filesystem semantics.** An empty `PATH` component means the current working directory (`.`), relative `PATH` entries require `cwd` in both scan arguments and cache keys, hardlinked shims keep their own pathname under `canonicalize()` (check `(dev, ino)`), and generic wrapper parsers must reject multi-argument `exec` lines so manager-specific resolvers still run.

@@ -2,6 +2,10 @@
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- change: skip built-in completions for commands not installed in your shell environment; shell builtins, functions, aliases, and remote sessions still work, and you can turn this off in Settings › Autocomplete (#365)
+
 ## v2.11.0 - 2026-12-07
 
 - change: the app is smaller, and setting up the input method no longer runs Python

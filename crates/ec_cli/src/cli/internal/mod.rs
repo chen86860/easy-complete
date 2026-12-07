@@ -1,4 +1,5 @@
 pub mod help_spec;
+pub mod list_commands;
 pub mod local_state;
 pub mod should_figterm_launch;
 
@@ -111,6 +112,8 @@ pub enum InternalSubcommand {
     },
     /// Print a completion spec read from a command's `--help`, or `null`
     HelpSpec(help_spec::HelpSpecArgs),
+    /// Print executable command names available in `PATH`
+    ListCommands(list_commands::ListCommandsArgs),
 }
 
 impl InternalSubcommand {
@@ -166,6 +169,7 @@ impl InternalSubcommand {
                 Err(_) => Ok(ExitCode::FAILURE),
             },
             InternalSubcommand::HelpSpec(args) => args.execute(),
+            InternalSubcommand::ListCommands(args) => args.execute(),
             InternalSubcommand::ShouldFigtermLaunch => {
                 Ok(should_figterm_launch::should_figterm_launch(&OsContext::new()))
             },

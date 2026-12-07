@@ -54,6 +54,8 @@ export enum SETTINGS {
   FIRST_COMMAND_COMPLETION = "autocomplete.firstTokenCompletion",
   // Read a command's --help when it has no spec.
   HELP_FALLBACK = "autocomplete.helpFallback",
+  // Only load bundled specs for commands available in the current shell.
+  ONLY_INSTALLED_COMMANDS = "autocomplete.onlyInstalledCommands",
 
   TELEMETRY_ENABLED = "telemetry.enabled",
 }
@@ -83,6 +85,7 @@ export const DEFAULT_SETTINGS: SettingsMap = {
   [SETTINGS.FUZZY_SEARCH]: true,
   [SETTINGS.FIRST_COMMAND_COMPLETION]: false,
   [SETTINGS.HELP_FALLBACK]: true,
+  [SETTINGS.ONLY_INSTALLED_COMMANDS]: true,
   [SETTINGS.SORT_METHOD]: "default",
   [SETTINGS.TAB_KEYBINDING]: "insertCommonPrefixOrNavigateDown",
   [SETTINGS.INSERT_SPACE_AUTOMATICALLY]: true,

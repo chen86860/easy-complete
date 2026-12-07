@@ -26,6 +26,7 @@ import { DisabledSpecError, MissingSpecError } from "./errors.js";
 import { createCache, specCache } from "./caches.js";
 import { tryResolveSpecToSubcommand } from "./tryResolveSpecToSubcommand.js";
 import { helpFallbackEnabled, loadHelpSpec } from "./helpSpec.js";
+import { isCommandAvailable } from "./commandInstalled.js";
 
 /**
  * This searches for the first directory containing a .fig/ folder in the parent directories
@@ -252,6 +253,18 @@ export const loadSubcommandCached = async (
   if (disabledSpecs.includes(name)) {
     localLogger.info(`Not getting path for disabled spec ${name}`);
     throw new DisabledSpecError("Command requested disabled completion spec");
+  }
+
+  // Skip bundled global specs for commands not installed in the current shell.
+  // Only applies to top-level command resolution (`helpFallback` is true there,
+  // false for nested `loadSpec` targets and history parsing).
+  if (
+    helpFallback &&
+    source === SpecLocationSource.GLOBAL &&
+    !(await isCommandAvailable(name, context))
+  ) {
+    localLogger.info(`Skipping spec for uninstalled command ${name}`);
+    throw new MissingSpecError("Command is not installed locally");
   }
 
   const key = [source, path || "", name].join(",");

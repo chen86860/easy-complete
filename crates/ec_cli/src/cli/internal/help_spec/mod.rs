@@ -20,7 +20,7 @@ use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::hash::Hasher;
 use std::io::{Read, Write, stdout};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, Stdio};
@@ -300,25 +300,51 @@ fn resolve_shim_target(shim: &Executable, command: &str) -> Option<PathBuf> {
     if let Some(target) = simple_exec_wrapper_target(shim) {
         return Some(target);
     }
+    let path_env = std::env::var_os("PATH");
     let file_name = shim.path.file_name().and_then(OsStr::to_str);
-    // mise shims are symlinks/hardlinks to the `mise` binary.
-    if file_name == Some("mise") && command != "mise" {
-        return run_manager_which(&shim.path, command);
-    }
-    // Volta shims point to `volta-shim` alongside the `volta` binary.
-    if file_name == Some("volta-shim") && command != "volta" {
-        let volta_bin = shim.path.parent()?.join("volta");
-        if volta_bin.is_file() {
-            return run_manager_which(&volta_bin, command);
+
+    // mise shims are symlinks or hardlinks to the `mise` binary.
+    if command != "mise" {
+        if file_name == Some("mise") {
+            return run_validated_manager_which(&shim.path, "mise", command);
+        }
+        if let Some(mise_bin) = resolve("mise", path_env.as_deref())
+            && is_same_file(&shim.path, &mise_bin)
+        {
+            return run_validated_manager_which(&mise_bin, "mise", command);
         }
     }
+
+    // Volta shims point to (or are hardlinked to) `volta-shim` alongside the `volta` binary.
+    if command != "volta" {
+        if file_name == Some("volta-shim") {
+            let volta_bin = shim.path.parent()?.join("volta");
+            if volta_bin.is_file() {
+                return run_validated_manager_which(&volta_bin, "volta", command);
+            }
+        }
+        if let Some(volta_bin) = resolve("volta", path_env.as_deref())
+            && let Some(volta_shim) = volta_bin.parent().map(|p| p.join("volta-shim"))
+            && is_same_file(&shim.path, &volta_shim)
+        {
+            return run_validated_manager_which(&volta_bin, "volta", command);
+        }
+    }
+
     // asdf shims are small shell scripts containing `# asdf-plugin:`.
     if is_asdf_shim(shim)
-        && let Some(asdf_bin) = resolve("asdf", std::env::var_os("PATH").as_deref())
+        && let Some(asdf_bin) = resolve("asdf", path_env.as_deref())
     {
-        return run_manager_which(&asdf_bin, command);
+        return run_validated_manager_which(&asdf_bin, "asdf", command);
     }
     None
+}
+
+fn is_same_file(a: &Path, b: &Path) -> bool {
+    let (Ok(ma), Ok(mb)) = (fs::metadata(a), fs::metadata(b)) else {
+        return false;
+    };
+    ma.dev() == mb.dev() && ma.ino() == mb.ino()
 }
 
 fn is_asdf_shim(shim: &Executable) -> bool {
@@ -329,6 +355,16 @@ fn is_asdf_shim(shim: &Executable) -> bool {
     fs::read_to_string(&shim.path)
         .ok()
         .is_some_and(|text| text.contains("# asdf-plugin:"))
+}
+
+/// Validates that `manager` is a safe, non-dispatcher executable before running `<manager> which <command>`.
+fn run_validated_manager_which(manager: &Path, manager_name: &str, command: &str) -> Option<PathBuf> {
+    let exe = Executable::inspect(manager)?;
+    if !exe.is_safe() || exe.is_dispatcher(manager_name) {
+        debug!(?manager, "refusing to run unvalidated shim manager");
+        return None;
+    }
+    run_manager_which(&exe.path, command)
 }
 
 /// Runs `<manager> which <command>` with no stdin and a short timeout to locate the real target.
@@ -343,14 +379,18 @@ fn run_manager_which(manager: &Path, command: &str) -> Option<PathBuf> {
         .ok()?;
     let stdout = child.stdout.take().map(read_capped);
     let finished = wait(&mut child, SHIM_WHICH_TIMEOUT);
-    if !finished {
+    let status = if finished {
+        child.wait().ok()
+    } else {
         kill(&child);
         let _ = child.wait();
-        return None;
-    }
-    let status = child.wait().ok()?;
+        None
+    };
+    // Always kill the process group before joining stdout so a lingering descendant
+    // holding the pipe open can never block `join()` indefinitely.
+    kill(&child);
     let output = stdout.and_then(|t| t.join().ok()).unwrap_or_default();
-    if !status.success() {
+    if !status.is_some_and(|s| s.success()) {
         return None;
     }
     let line = String::from_utf8_lossy(&output).lines().next()?.trim().to_owned();
@@ -359,7 +399,8 @@ fn run_manager_which(manager: &Path, command: &str) -> Option<PathBuf> {
 }
 
 /// Minimal `#!/bin/sh` wrapper whose only statement is `exec "/abs/path" "$@"` (common for
-/// npm, Homebrew, or uv tool wrappers).
+/// npm, Homebrew, or uv tool wrappers). Rejects statements with extra arguments so manager
+/// shims like `exec /opt/asdf/bin/asdf exec "tool" "$@"` fall through to manager resolution.
 fn simple_exec_wrapper_target(shim: &Executable) -> Option<PathBuf> {
     const MAX_WRAPPER: u64 = 4 * 1024;
     if !shim.head.starts_with(b"#!") || shim.len > MAX_WRAPPER {
@@ -379,11 +420,23 @@ fn simple_exec_wrapper_target(shim: &Executable) -> Option<PathBuf> {
         return None;
     }
     let stmt = active[0].strip_prefix("exec ")?.trim();
-    let target = stmt
-        .strip_suffix("\"$@\"")
-        .or_else(|| stmt.strip_suffix("$@"))?
-        .trim()
-        .trim_matches(['"', '\'']);
+    let raw_target = stmt.strip_suffix("\"$@\"").or_else(|| stmt.strip_suffix("$@"))?.trim();
+    let target = if let Some(inner) = raw_target.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
+        if inner.contains('"') {
+            return None;
+        }
+        inner
+    } else if let Some(inner) = raw_target.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')) {
+        if inner.contains('\'') {
+            return None;
+        }
+        inner
+    } else {
+        if raw_target.contains(char::is_whitespace) || raw_target.contains(['"', '\'']) {
+            return None;
+        }
+        raw_target
+    };
     let path = PathBuf::from(target);
     path.is_absolute().then_some(path)
 }
@@ -685,6 +738,15 @@ mod tests {
         );
         let exe_multi = Executable::inspect(&multi).unwrap();
         assert_eq!(simple_exec_wrapper_target(&exe_multi), None);
+
+        // asdf-style multi-arg exec must NOT be mistaken for a single-target wrapper.
+        let asdf = script(
+            dir.path(),
+            "tool",
+            "#!/usr/bin/env bash\n# asdf-plugin: tool 1.0\nexec /opt/asdf/bin/asdf exec \"tool\" \"$@\"\n",
+        );
+        let exe_asdf = Executable::inspect(&asdf).unwrap();
+        assert_eq!(simple_exec_wrapper_target(&exe_asdf), None);
     }
 
     #[test]

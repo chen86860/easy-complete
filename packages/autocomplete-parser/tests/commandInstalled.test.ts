@@ -4,27 +4,40 @@ import {
   executeLoginShell,
   updateSettings,
 } from "@easy-complete/api-bindings-wrappers";
-import { SpecLocationSource } from "@easy-complete/shared/utils";
+import { getCommand } from "@easy-complete/shell-parser";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { resetCaches } from "../src/caches";
 import { isCommandAvailable } from "../src/commandInstalled";
 import { MissingSpecError } from "../src/errors";
-import { loadSubcommandCached } from "../src/loadSpec";
+import { parseArguments } from "../src/parseArguments";
 
 vi.mock("../src/loadHelpers", () => ({
   bundledSpecExists: vi.fn().mockResolvedValue(true),
-  importBundledSpec: vi.fn().mockResolvedValue({
-    default: {
-      name: "hub",
-      subcommands: [{ name: "pr" }],
-    },
+  importBundledSpec: vi.fn().mockImplementation((name: string) => {
+    if (name === "docker") {
+      return Promise.resolve({
+        default: {
+          name: "docker",
+          subcommands: [{ name: "compose", loadSpec: "docker-compose" }],
+        },
+      });
+    }
+    if (name === "docker-compose") {
+      return Promise.resolve({
+        default: {
+          name: "docker-compose",
+          subcommands: [{ name: "up" }],
+        },
+      });
+    }
+    return Promise.resolve({
+      default: {
+        name,
+        subcommands: [{ name: "pr" }],
+      },
+    });
   }),
-  importSpecFromFile: vi.fn().mockResolvedValue({
-    default: {
-      name: "hub",
-      subcommands: [{ name: "pr" }],
-    },
-  }),
+  importSpecFromFile: vi.fn().mockRejectedValue(new Error("no local file")),
   isDiffVersionedSpec: vi.fn().mockResolvedValue(false),
 }));
 
@@ -68,12 +81,38 @@ describe("isCommandAvailable", () => {
     const ctx = makeContext();
     await expect(isCommandAvailable("git", ctx)).resolves.toBe(true);
     await expect(isCommandAvailable("hub", ctx)).resolves.toBe(false);
-    // PATH listing should be cached across calls for the same PATH.
     expect(exec).toHaveBeenCalledTimes(1);
     expect(exec).toHaveBeenCalledWith({
       command: "ec",
       args: ["internal", "list-commands"],
       env: { PATH: "/opt/homebrew/bin:/usr/bin:/bin" },
+      cwd: undefined,
+      timeout: 2000,
+    });
+  });
+
+  it("includes cwd in cache key and scan args when PATH has relative or empty entries", async () => {
+    const ctxA = makeContext({
+      currentWorkingDirectory: "/proj-a",
+      environmentVariables: { PATH: "./bin:/usr/bin" },
+    });
+    const ctxB = makeContext({
+      currentWorkingDirectory: "/proj-b",
+      environmentVariables: { PATH: "./bin:/usr/bin" },
+    });
+    exec
+      .mockResolvedValueOnce({ status: 0, stdout: "tool-a\n", stderr: "" })
+      .mockResolvedValueOnce({ status: 0, stdout: "tool-b\n", stderr: "" });
+
+    await expect(isCommandAvailable("tool-a", ctxA)).resolves.toBe(true);
+    await expect(isCommandAvailable("tool-a", ctxB)).resolves.toBe(false);
+    await expect(isCommandAvailable("tool-b", ctxB)).resolves.toBe(true);
+    expect(exec).toHaveBeenCalledTimes(2);
+    expect(exec).toHaveBeenNthCalledWith(1, {
+      command: "ec",
+      args: ["internal", "list-commands", "--cwd", "/proj-a"],
+      env: { PATH: "./bin:/usr/bin" },
+      cwd: "/proj-a",
       timeout: 2000,
     });
   });
@@ -91,6 +130,12 @@ describe("isCommandAvailable", () => {
     const ctx = makeContext({ currentProcess: "/bin/zsh" });
     await expect(isCommandAvailable("nvm", ctx)).resolves.toBe(true);
     expect(loginShell).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails open when shell function discovery fails", async () => {
+    loginShell.mockRejectedValueOnce(new Error("timeout"));
+    const ctx = makeContext({ currentProcess: "/bin/zsh" });
+    await expect(isCommandAvailable("nvm", ctx)).resolves.toBe(true);
   });
 
   it("parses bash declare -F function names", async () => {
@@ -141,36 +186,35 @@ describe("isCommandAvailable", () => {
   });
 });
 
-describe("loadSubcommandCached with installed-command filter", () => {
-  it("throws MissingSpecError for uninstalled global commands", async () => {
+describe("parseArguments with installed-command filter", () => {
+  it("throws MissingSpecError for uninstalled top-level commands", async () => {
     const ctx = makeContext();
-    await expect(
-      loadSubcommandCached(
-        { name: "hub", type: SpecLocationSource.GLOBAL },
-        ctx,
-        undefined,
-        true,
-      ),
-    ).rejects.toBeInstanceOf(MissingSpecError);
+    const cmd = getCommand("hub ", {})!;
+    await expect(parseArguments(cmd, ctx)).rejects.toBeInstanceOf(
+      MissingSpecError,
+    );
   });
 
-  it("loads bundled spec when command is installed or setting is off", async () => {
+  it("does not filter recursive loadSpec targets like docker compose -> docker-compose", async () => {
     const ctx = makeContext();
-    const gitSpec = await loadSubcommandCached(
-      { name: "git", type: SpecLocationSource.GLOBAL },
-      ctx,
-      undefined,
-      true,
-    );
-    expect(gitSpec.name).toContain("hub");
+    const cmd = getCommand("docker compose ", {})!;
+    const result = await parseArguments(cmd, ctx);
+    expect(result.completionObj.subcommands).toHaveProperty("up");
+  });
 
+  it("re-checks availability before returning cached parser state", async () => {
+    const ctx = makeContext();
+    const cmd = getCommand("hub ", {})!;
+
+    // Populate parser cache while filtering is disabled.
     updateSettings({ [SETTINGS.ONLY_INSTALLED_COMMANDS]: false });
-    const hubSpec = await loadSubcommandCached(
-      { name: "hub", type: SpecLocationSource.GLOBAL },
-      ctx,
-      undefined,
-      true,
+    const cached = await parseArguments(cmd, ctx);
+    expect(cached.completionObj.subcommands).toHaveProperty("pr");
+
+    // Enabling filtering must reject instead of returning the stale cache hit.
+    updateSettings({ [SETTINGS.ONLY_INSTALLED_COMMANDS]: true });
+    await expect(parseArguments(cmd, ctx)).rejects.toBeInstanceOf(
+      MissingSpecError,
     );
-    expect(hubSpec).toBeDefined();
   });
 });

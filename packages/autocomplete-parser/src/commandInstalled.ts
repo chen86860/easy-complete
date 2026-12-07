@@ -183,26 +183,37 @@ export const isRemoteSession = (context?: Fig.ShellContext): boolean => {
   return base === "ssh" || base === "docker";
 };
 
+const hasRelativePathEntry = (pathEnv: string): boolean =>
+  pathEnv.split(":").some((entry) => entry === "" || !entry.startsWith("/"));
+
 const loadPathCommands = async (
   pathEnv: string,
+  cwd?: string,
 ): Promise<Set<string> | null> => {
+  const needsCwd = hasRelativePathEntry(pathEnv);
+  const cacheKey = needsCwd ? `${pathEnv}\0${cwd ?? ""}` : pathEnv;
   const now = Date.now();
-  const cached = pathCache.get(pathEnv);
+  const cached = pathCache.get(cacheKey);
   if (cached && cached.expiresAt > now) {
     return cached.values;
   }
 
-  const pending = inFlightPath.get(pathEnv);
+  const pending = inFlightPath.get(cacheKey);
   if (pending) {
     return pending;
   }
 
   const req = (async (): Promise<Set<string> | null> => {
     try {
+      const args = ["internal", "list-commands"];
+      if (needsCwd && cwd) {
+        args.push("--cwd", cwd);
+      }
       const { status, stdout } = await executeCommand({
         command: "ec",
-        args: ["internal", "list-commands"],
+        args,
         env: { PATH: pathEnv },
+        cwd: needsCwd && cwd ? cwd : undefined,
         timeout: 2000,
       });
       if (status !== 0 || !stdout.trim()) {
@@ -218,7 +229,7 @@ const loadPathCommands = async (
       if (values.size === 0) {
         return null;
       }
-      pathCache.set(pathEnv, {
+      pathCache.set(cacheKey, {
         values,
         expiresAt: Date.now() + PATH_CACHE_TTL_MS,
       });
@@ -227,11 +238,11 @@ const loadPathCommands = async (
       logger.warn("Failed to list installed commands from PATH", err);
       return null;
     } finally {
-      inFlightPath.delete(pathEnv);
+      inFlightPath.delete(cacheKey);
     }
   })();
 
-  inFlightPath.set(pathEnv, req);
+  inFlightPath.set(cacheKey, req);
   return req;
 };
 
@@ -349,7 +360,10 @@ export const isCommandAvailable = async (
     return true;
   }
 
-  const installed = await loadPathCommands(pathEnv);
+  const installed = await loadPathCommands(
+    pathEnv,
+    context?.currentWorkingDirectory,
+  );
   if (!installed) {
     // Fail open if `ec internal list-commands` is unavailable or returned empty.
     return true;
@@ -359,8 +373,9 @@ export const isCommandAvailable = async (
   }
 
   // Lazy fallback for shell functions (e.g. nvm, rvm, conda, sdk).
+  // Fail open when function discovery itself fails or cannot identify the shell.
   const functions = await loadShellFunctions(context?.currentProcess ?? "");
-  if (functions?.has(name)) {
+  if (!functions || functions.has(name)) {
     return true;
   }
 

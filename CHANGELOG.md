@@ -2,6 +2,10 @@
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- new: `--help` learning now resolves `mise`, `volta`, `asdf`, and simple `exec` wrapper shims, extracts pipe-delimited and `(one of: ...)` option choices, and adds a Clear Cache button in Settings › Autocomplete
+
 ## v2.11.0 - 2026-12-07
 
 - change: the app is smaller, and setting up the input method no longer runs Python

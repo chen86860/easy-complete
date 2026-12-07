@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { Native } from "@easy-complete/api-bindings";
+import { Native, Settings } from "@easy-complete/api-bindings";
 import {
   getDefaultWidth,
   settingOrDefault,
@@ -172,6 +172,20 @@ export function AutocompleteSection({
     SETTINGS.HIDE_AUTO_EXECUTE_SUGGESTION,
   );
   const disabledCommands = settings[SETTINGS.DISABLE_FOR_COMMANDS];
+  const helpFallbackOn = Boolean(
+    settingOrDefault(settings, SETTINGS.HELP_FALLBACK),
+  );
+  const [helpCacheCleared, setHelpCacheCleared] = useState(false);
+
+  const handleClearHelpCache = async () => {
+    try {
+      await Settings.set("autocomplete.helpFallback.clearCache", true);
+      setHelpCacheCleared(true);
+      window.setTimeout(() => setHelpCacheCleared(false), 2000);
+    } catch {
+      /* ignore */
+    }
+  };
 
   return (
     <>
@@ -203,12 +217,26 @@ export function AutocompleteSection({
           description={t("behavior.helpFallbackDescription")}
         >
           <Toggle
-            checked={Boolean(
-              settingOrDefault(settings, SETTINGS.HELP_FALLBACK),
-            )}
+            checked={helpFallbackOn}
             onChange={(value) => set(SETTINGS.HELP_FALLBACK, value)}
           />
         </Row>
+        {helpFallbackOn && (
+          <Row
+            label={t("behavior.clearHelpCache")}
+            description={t("behavior.clearHelpCacheDescription")}
+          >
+            <button
+              type="button"
+              className="mac-button"
+              onClick={() => void handleClearHelpCache()}
+            >
+              {helpCacheCleared
+                ? t("behavior.clearHelpCacheDone")
+                : t("behavior.clearHelpCacheButton")}
+            </button>
+          </Row>
+        )}
         <Row
           label={t("autocomplete.disableForCommands")}
           description={t("autocomplete.disableForCommandsDescription")}

@@ -33,10 +33,11 @@ use fig_util::directories;
 use tracing::debug;
 
 /// Bump when the parser changes, so cached specs are read again.
-const PARSER_VERSION: u32 = 4;
+const PARSER_VERSION: u32 = 5;
 /// Subcommands read below the command (`cmd a b c`).
 const MAX_DEPTH: usize = 3;
 const TIMEOUT: Duration = Duration::from_secs(2);
+const SHIM_WHICH_TIMEOUT: Duration = Duration::from_secs(1);
 /// More output than any help text: a program printing this much isn't printing help.
 const MAX_OUTPUT: usize = 512 * 1024;
 
@@ -52,14 +53,23 @@ const SYSTEM_DIRS: &[&str] = &[
 
 #[derive(Debug, Args, PartialEq, Eq)]
 pub struct HelpSpecArgs {
+    /// Clear all cached specs read from `--help`
+    #[arg(long)]
+    clear_cache: bool,
     /// The command, as typed (no path)
-    command: String,
+    #[arg(required_unless_present = "clear_cache")]
+    command: Option<String>,
     /// Subcommands to read the help of (`ec internal help-spec gh pr`)
     subcommands: Vec<String>,
 }
 
 impl HelpSpecArgs {
     pub fn execute(self) -> Result<ExitCode> {
+        if self.clear_cache {
+            let cleared = clear_cache_dir(directories::cache_dir().ok().map(|d| d.join("help-specs")).as_deref());
+            writeln!(stdout(), "{{\"cleared\":{cleared}}}")?;
+            return Ok(ExitCode::SUCCESS);
+        }
         let spec = self.spec();
         let json = match spec {
             Some(spec) => serde_json::to_string(&spec)?,
@@ -70,14 +80,15 @@ impl HelpSpecArgs {
     }
 
     fn spec(&self) -> Option<serde_json::Value> {
-        if !is_word(&self.command) || self.subcommands.len() > MAX_DEPTH || !self.subcommands.iter().all(|s| is_word(s))
-        {
+        let command = self.command.as_deref()?;
+        if !is_word(command) || self.subcommands.len() > MAX_DEPTH || !self.subcommands.iter().all(|s| is_word(s)) {
             return None;
         }
-        let path = resolve(&self.command, std::env::var_os("PATH").as_deref())?;
+        let path = resolve(command, std::env::var_os("PATH").as_deref())?;
         let mut executable = Executable::inspect(&path)?;
-        // A pnpm shim runs its target, which is judged and run in its place.
-        if let Some(target) = cmd_shim_target(&executable)
+        // Resolve known version/package manager shims (pnpm, mise, volta, asdf, simple exec wrappers)
+        // to their real target, which is then judged by the exact same safety rules.
+        if let Some(target) = resolve_shim_target(&executable, command)
             && let Some(target) = Executable::inspect(&target)
         {
             executable = target;
@@ -86,12 +97,12 @@ impl HelpSpecArgs {
             debug!(?path, "not running --help: not a known-safe executable");
             return None;
         }
-        if executable.is_dispatcher(&self.command) {
+        if executable.is_dispatcher(command) {
             debug!(?path, "not running --help: a binary that dispatches on its name");
             return None;
         }
 
-        let mut words = vec![self.command.as_str()];
+        let mut words = vec![command];
         words.extend(self.subcommands.iter().map(String::as_str));
         let label = words.join("-");
         let file_name = format!("{label}-{:016x}.json", executable.cache_key(&self.subcommands));
@@ -265,6 +276,116 @@ fn is_safe_script(head: &[u8]) -> bool {
     }
     let name = interpreter.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
     matches!(name, "python" | "node" | "ruby")
+}
+
+/// Deletes all cached `.json` specs in `dir` and returns how many were removed.
+fn clear_cache_dir(dir: Option<&Path>) -> usize {
+    let Some(dir) = dir else { return 0 };
+    let Ok(entries) = fs::read_dir(dir) else { return 0 };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(OsStr::to_str) == Some("json") && fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
+/// Resolves known package/version manager shims to the real executable they dispatch to.
+fn resolve_shim_target(shim: &Executable, command: &str) -> Option<PathBuf> {
+    if let Some(target) = cmd_shim_target(shim) {
+        return Some(target);
+    }
+    if let Some(target) = simple_exec_wrapper_target(shim) {
+        return Some(target);
+    }
+    let file_name = shim.path.file_name().and_then(OsStr::to_str);
+    // mise shims are symlinks/hardlinks to the `mise` binary.
+    if file_name == Some("mise") && command != "mise" {
+        return run_manager_which(&shim.path, command);
+    }
+    // Volta shims point to `volta-shim` alongside the `volta` binary.
+    if file_name == Some("volta-shim") && command != "volta" {
+        let volta_bin = shim.path.parent()?.join("volta");
+        if volta_bin.is_file() {
+            return run_manager_which(&volta_bin, command);
+        }
+    }
+    // asdf shims are small shell scripts containing `# asdf-plugin:`.
+    if is_asdf_shim(shim)
+        && let Some(asdf_bin) = resolve("asdf", std::env::var_os("PATH").as_deref())
+    {
+        return run_manager_which(&asdf_bin, command);
+    }
+    None
+}
+
+fn is_asdf_shim(shim: &Executable) -> bool {
+    const MAX_SHIM: u64 = 16 * 1024;
+    if !shim.head.starts_with(b"#!") || shim.len > MAX_SHIM {
+        return false;
+    }
+    fs::read_to_string(&shim.path)
+        .ok()
+        .is_some_and(|text| text.contains("# asdf-plugin:"))
+}
+
+/// Runs `<manager> which <command>` with no stdin and a short timeout to locate the real target.
+fn run_manager_which(manager: &Path, command: &str) -> Option<PathBuf> {
+    let mut child = Command::new(manager)
+        .args(["which", command])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+        .ok()?;
+    let stdout = child.stdout.take().map(read_capped);
+    let finished = wait(&mut child, SHIM_WHICH_TIMEOUT);
+    if !finished {
+        kill(&child);
+        let _ = child.wait();
+        return None;
+    }
+    let status = child.wait().ok()?;
+    let output = stdout.and_then(|t| t.join().ok()).unwrap_or_default();
+    if !status.success() {
+        return None;
+    }
+    let line = String::from_utf8_lossy(&output).lines().next()?.trim().to_owned();
+    let path = PathBuf::from(&line);
+    path.is_absolute().then_some(path)
+}
+
+/// Minimal `#!/bin/sh` wrapper whose only statement is `exec "/abs/path" "$@"` (common for
+/// npm, Homebrew, or uv tool wrappers).
+fn simple_exec_wrapper_target(shim: &Executable) -> Option<PathBuf> {
+    const MAX_WRAPPER: u64 = 4 * 1024;
+    if !shim.head.starts_with(b"#!") || shim.len > MAX_WRAPPER {
+        return None;
+    }
+    let text = fs::read_to_string(&shim.path).ok()?;
+    let mut lines = text.lines();
+    let shebang = lines.next()?;
+    if !shebang.contains("sh") {
+        return None;
+    }
+    let active: Vec<&str> = lines
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .collect();
+    if active.len() != 1 {
+        return None;
+    }
+    let stmt = active[0].strip_prefix("exec ")?.trim();
+    let target = stmt
+        .strip_suffix("\"$@\"")
+        .or_else(|| stmt.strip_suffix("$@"))?
+        .trim()
+        .trim_matches(['"', '\'']);
+    let path = PathBuf::from(target);
+    path.is_absolute().then_some(path)
 }
 
 /// The program a pnpm shim runs. pnpm puts its global commands in `PNPM_HOME` as `sh` scripts
@@ -541,5 +662,40 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let yes = script(dir.path(), "yes", "#!/bin/sh\nexec /usr/bin/yes\n");
         assert_eq!(run_help(&yes, &[]), None);
+    }
+
+    #[test]
+    fn resolves_simple_exec_wrapper_and_rejects_complex_scripts() {
+        let dir = tempfile::tempdir().unwrap();
+        let wrapper = script(
+            dir.path(),
+            "mytool",
+            "#!/bin/sh\n# generated wrapper\nexec \"/opt/tools/bin/mytool\" \"$@\"\n",
+        );
+        let exe = Executable::inspect(&wrapper).unwrap();
+        assert_eq!(
+            simple_exec_wrapper_target(&exe),
+            Some(PathBuf::from("/opt/tools/bin/mytool"))
+        );
+
+        let multi = script(
+            dir.path(),
+            "multi",
+            "#!/bin/sh\necho side-effect\nexec \"/opt/tools/bin/mytool\" \"$@\"\n",
+        );
+        let exe_multi = Executable::inspect(&multi).unwrap();
+        assert_eq!(simple_exec_wrapper_target(&exe_multi), None);
+    }
+
+    #[test]
+    fn clears_only_json_files_in_cache_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("a-0123456789abcdef.json"), "{}").unwrap();
+        fs::write(dir.path().join("b-0123456789abcdef.json"), "{}").unwrap();
+        fs::write(dir.path().join("keep.txt"), "keep").unwrap();
+
+        assert_eq!(clear_cache_dir(Some(dir.path())), 2);
+        assert!(dir.path().join("keep.txt").exists());
+        assert_eq!(clear_cache_dir(Some(dir.path())), 0);
     }
 }

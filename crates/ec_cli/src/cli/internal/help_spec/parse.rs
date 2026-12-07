@@ -451,12 +451,36 @@ fn placeholder_arg(token: &str) -> Arg {
     let is_optional = token.starts_with('[') && token.ends_with(']');
     let inner = token.trim_matches(['[', ']', '<', '>']).trim_end_matches("...");
     if let Some(choices) = inner.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
-        let suggestions: Vec<String> = choices.split(',').map(|s| s.trim().to_owned()).collect();
+        let sep = if choices.contains('|') && !choices.contains(',') {
+            '|'
+        } else {
+            ','
+        };
+        let suggestions: Vec<String> = choices
+            .split(sep)
+            .map(|s| s.trim().trim_matches(['"', '\'', '`']).to_owned())
+            .filter(|s| !s.is_empty())
+            .collect();
         return Arg {
             name: choices.to_owned(),
             is_optional,
             suggestions,
         };
+    }
+    // Click / Typer / clap style pipe-delimited choices: `[json|yaml|text]` or `<always|auto|never>`
+    if inner.contains('|') && !inner.contains('/') && !inner.contains(' ') {
+        let parts: Vec<String> = inner
+            .split('|')
+            .map(|s| s.trim().trim_matches(['"', '\'', '`']).to_owned())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if parts.len() >= 2 && parts.iter().all(|p| is_choice_value(p)) {
+            return Arg {
+                name: inner.to_owned(),
+                is_optional,
+                suggestions: parts,
+            };
+        }
     }
     // gh: `[HOST/]OWNER/REPO`
     let name = inner.replace(['[', ']', '<', '>'], "").to_lowercase();
@@ -465,6 +489,10 @@ fn placeholder_arg(token: &str) -> Arg {
         is_optional,
         suggestions: Vec::new(),
     }
+}
+
+fn is_choice_value(val: &str) -> bool {
+    !val.is_empty() && val.len() <= 32 && val.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:+".contains(c))
 }
 
 /// Reads and removes the bracketed notes frameworks append to a description: clap's
@@ -481,12 +509,18 @@ fn apply_annotations(desc: &mut String, opt: &mut Opt) {
         let Some(len) = rest[start..].find(close) else { break };
         let inner = &rest[start + 1..start + len];
         let (key, value) = inner.split_once(':').map_or((inner, ""), |(k, v)| (k.trim(), v.trim()));
-        let known = match key {
-            "possible values" | "choices" => {
+        let key_lower = key.to_ascii_lowercase();
+        let known = match key_lower.as_str() {
+            "possible values" | "choices" | "values" | "one of" => {
+                let sep = if value.contains('|') && !value.contains(',') {
+                    '|'
+                } else {
+                    ','
+                };
                 choices = Some(
                     value
-                        .split(',')
-                        .map(|s| s.trim().trim_matches('"').to_owned())
+                        .split(sep)
+                        .map(|s| s.trim().trim_matches(['"', '\'', '`']).to_owned())
                         .filter(|s| !s.is_empty())
                         .collect(),
                 );
@@ -970,5 +1004,21 @@ mod tests {
     fn not_help() {
         assert!(parse(&["x"], "error: unexpected argument '--help' found\n").is_empty());
         assert!(parse(&["x"], "").is_empty());
+    }
+
+    #[test]
+    fn parses_pipe_and_annotation_enum_choices() {
+        let text = "\
+Options:
+  -f, --format [json|yaml|text]   Output format
+  --color <always|auto|never>     Colorize output
+  --mode <MODE>                   Execution mode (one of: 'fast', 'safe')
+  --level <LEVEL>                 Log level [values: debug | info | warn]
+";
+        let spec = parse(&["demo"], text);
+        assert_eq!(arg(opt(&spec, "--format")).2, vec!["json", "yaml", "text"]);
+        assert_eq!(arg(opt(&spec, "--color")).2, vec!["always", "auto", "never"]);
+        assert_eq!(arg(opt(&spec, "--mode")).2, vec!["fast", "safe"]);
+        assert_eq!(arg(opt(&spec, "--level")).2, vec!["debug", "info", "warn"]);
     }
 }

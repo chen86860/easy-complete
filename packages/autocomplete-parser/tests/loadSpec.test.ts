@@ -25,6 +25,13 @@ vi.mock("../src/loadHelpers", () => ({
   importSpecFromFile: vi
     .fn()
     .mockResolvedValue({ default: { name: "loadFromFile" } }),
+  importBundledSpec: vi
+    .fn()
+    .mockResolvedValue({ default: { name: "loadFromBundle" } }),
+  bundledSpecExists: vi.fn().mockResolvedValue(false),
+  userSpecExists: vi.fn().mockResolvedValue(false),
+  USER_SPECS_DIR: "~/Library/Application Support/easy-complete/specs/",
+  LEGACY_HOME_SPECS_DIR: "~/.fig/autocomplete/build/",
   getPrivateSpec: vi.fn().mockReturnValue(undefined),
   isDiffVersionedSpec: vi.fn(),
 }));
@@ -123,11 +130,19 @@ describe("loadFigSubcommand", () => {
 
   beforeEach(() => {
     (loadHelpers.isDiffVersionedSpec as Mock).mockResolvedValue(false);
+    (loadHelpers.bundledSpecExists as Mock).mockResolvedValue(false);
+    (loadHelpers.userSpecExists as Mock).mockResolvedValue(false);
+    (loadHelpers.importSpecFromFile as Mock).mockResolvedValue({
+      default: { name: "loadFromFile" },
+    });
     updateSettings({});
   });
 
   afterEach(() => {
     (loadHelpers.isDiffVersionedSpec as Mock).mockClear();
+    (loadHelpers.bundledSpecExists as Mock).mockClear();
+    (loadHelpers.userSpecExists as Mock).mockClear();
+    (loadHelpers.importBundledSpec as Mock).mockClear();
   });
 
   it("works with expected input", async () => {
@@ -246,6 +261,79 @@ describe("loadFigSubcommand", () => {
       "/tmp/local-project/.fig/autocomplete/build/",
       logger,
     );
+  });
+
+  it("loads custom global specs from the trusted user specs directory and overrides bundled specs", async () => {
+    (importSpecFromFile as Mock).mockClear();
+    (loadHelpers.userSpecExists as Mock).mockResolvedValue(true);
+    (loadHelpers.bundledSpecExists as Mock).mockResolvedValue(true);
+    (importSpecFromFile as Mock).mockResolvedValueOnce({
+      default: { name: "custom-git" },
+    });
+
+    const result = await loadFigSubcommand({
+      name: "git",
+      type: SpecLocationSource.GLOBAL,
+    });
+
+    expect(result.name).toBe("custom-git");
+    expect(importSpecFromFile).toHaveBeenCalledWith(
+      "git",
+      loadHelpers.USER_SPECS_DIR,
+      logger,
+    );
+    expect(loadHelpers.importBundledSpec).not.toHaveBeenCalled();
+  });
+
+  it("falls back to bundled spec when a user custom spec fails to load", async () => {
+    (importSpecFromFile as Mock).mockClear();
+    (loadHelpers.userSpecExists as Mock).mockResolvedValue(true);
+    (loadHelpers.bundledSpecExists as Mock).mockResolvedValue(true);
+    (importSpecFromFile as Mock).mockRejectedValueOnce(new Error("syntax err"));
+
+    const result = await loadFigSubcommand({
+      name: "git",
+      type: SpecLocationSource.GLOBAL,
+    });
+
+    expect(result.name).toBe("loadFromBundle");
+    expect(loadHelpers.importBundledSpec).toHaveBeenCalledWith("git");
+  });
+
+  it("prefers the trusted user specs directory over legacy ~/.fig for home local specs", async () => {
+    (importSpecFromFile as Mock).mockClear();
+    (loadHelpers.userSpecExists as Mock).mockResolvedValue(true);
+    (importSpecFromFile as Mock).mockResolvedValueOnce({
+      default: { name: "user-shortcut" },
+    });
+
+    const result = await loadFigSubcommand({
+      name: "+",
+      type: SpecLocationSource.LOCAL,
+      path: "~/",
+    });
+
+    expect(result.name).toBe("user-shortcut");
+    expect(importSpecFromFile).toHaveBeenCalledTimes(1);
+    expect(importSpecFromFile).toHaveBeenCalledWith(
+      "+",
+      loadHelpers.USER_SPECS_DIR,
+      logger,
+    );
+  });
+
+  it("rejects path traversal even when userSpecExists would match", async () => {
+    (importSpecFromFile as Mock).mockClear();
+    (loadHelpers.userSpecExists as Mock).mockResolvedValue(true);
+
+    await expect(
+      loadFigSubcommand({
+        name: "../escape",
+        type: SpecLocationSource.GLOBAL,
+      }),
+    ).rejects.toThrow("No spec found");
+
+    expect(importSpecFromFile).not.toHaveBeenCalled();
   });
 });
 

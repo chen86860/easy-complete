@@ -13,6 +13,9 @@ import { parseArguments } from "../src/parseArguments";
 
 vi.mock("../src/loadHelpers", () => ({
   bundledSpecExists: vi.fn().mockResolvedValue(true),
+  userSpecExists: vi.fn().mockResolvedValue(false),
+  USER_SPECS_DIR: "~/Library/Application Support/easy-complete/specs/",
+  LEGACY_HOME_SPECS_DIR: "~/.fig/autocomplete/build/",
   importBundledSpec: vi.fn().mockImplementation((name: string) => {
     if (name === "docker") {
       return Promise.resolve({

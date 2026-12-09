@@ -2,6 +2,9 @@
 const completionSpec: Fig.Spec = {
   name: "duckdb",
   description: "In-process analytical SQL database CLI",
+  parserDirectives: {
+    flagsArePosixNoncompliant: true,
+  },
   args: [
     {
       name: "database",

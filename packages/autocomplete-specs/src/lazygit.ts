@@ -2,6 +2,9 @@
 const completionSpec: Fig.Spec = {
   name: "lazygit",
   description: "Simple terminal UI for git commands",
+  parserDirectives: {
+    flagsArePosixNoncompliant: true,
+  },
   subcommands: [
     {
       name: "status",

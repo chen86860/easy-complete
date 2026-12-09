@@ -1,7 +1,44 @@
 // Covers Jujutsu (`jj`) modern VCS CLI.
 
+const extractRepository = (tokens: string[]): string | undefined => {
+  let repo: string | undefined;
+  const limit = Math.max(0, tokens.length - 1);
+  for (let i = 1; i < limit; i++) {
+    const token = tokens[i];
+    if (token === "--") {
+      break;
+    }
+    if (token === "-R" || token === "--repository") {
+      if (i + 1 < limit) {
+        repo = tokens[i + 1];
+        i += 1;
+      }
+    } else if (token.startsWith("--repository=")) {
+      repo = token.slice("--repository=".length);
+    } else if (token.startsWith("-R=")) {
+      repo = token.slice("-R=".length);
+    } else if (token.startsWith("-R") && token.length > 2) {
+      repo = token.slice(2);
+    }
+  }
+  return repo || undefined;
+};
+
+const jjBaseArgs = (tokens: string[]): string[] => {
+  const repo = extractRepository(tokens);
+  return repo
+    ? ["jj", "--ignore-working-copy", `--repository=${repo}`]
+    : ["jj", "--ignore-working-copy"];
+};
+
 const bookmarksGenerator: Fig.Generator = {
-  script: ["jj", "bookmark", "list", "-T", 'name ++ "\\n"'],
+  script: (tokens) => [
+    ...jjBaseArgs(tokens),
+    "bookmark",
+    "list",
+    "-T",
+    'name ++ "\\n"',
+  ],
   postProcess: (out) =>
     out
       .split("\n")
@@ -15,7 +52,7 @@ const bookmarksGenerator: Fig.Generator = {
 };
 
 const remotesGenerator: Fig.Generator = {
-  script: ["jj", "git", "remote", "list"],
+  script: (tokens) => [...jjBaseArgs(tokens), "git", "remote", "list"],
   postProcess: (out) =>
     out
       .split("\n")

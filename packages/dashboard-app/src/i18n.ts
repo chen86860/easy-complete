@@ -74,6 +74,9 @@ const en = {
     "Clear cached completions learned from --help so updated CLIs are re-read",
   "behavior.clearHelpCacheButton": "Clear Cache",
   "behavior.clearHelpCacheDone": "Cleared",
+  "behavior.onlyInstalledCommands": "Only Complete Installed Commands",
+  "behavior.onlyInstalledCommandsDescription":
+    "Skip built-in completions for commands not found in your shell environment. Always allows shell builtins, functions, aliases, and remote sessions",
   "behavior.sortOrder": "Sort Order",
   "behavior.byRelevance": "Recently used first",
   "behavior.alphabetical": "Alphabetical",
@@ -263,6 +266,9 @@ const zhCN: Record<TranslationKey, string> = {
     "清除从 --help 学习并缓存的补全结果，便于重新读取升级后的命令",
   "behavior.clearHelpCacheButton": "清除缓存",
   "behavior.clearHelpCacheDone": "已清除",
+  "behavior.onlyInstalledCommands": "仅补全已安装的命令",
+  "behavior.onlyInstalledCommandsDescription":
+    "跳过当前 Shell 环境中未安装命令的内置补全。Shell 内建命令、函数、别名及远程会话始终放行",
   "behavior.sortOrder": "排序方式",
   "behavior.byRelevance": "最近使用优先",
   "behavior.alphabetical": "按字母顺序",

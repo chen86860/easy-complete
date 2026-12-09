@@ -5,6 +5,7 @@
 ## Unreleased
 
 - new: `--help` learning now resolves `mise`, `volta`, `asdf`, and simple `exec` wrapper shims, extracts pipe-delimited and `(one of: ...)` option choices, and adds a Clear Cache button in Settings › Autocomplete
+- change: skip built-in completions for commands not installed in your shell environment; shell builtins, functions, aliases, and remote sessions still work, and you can turn this off in Settings › Autocomplete (#365)
 
 ## v2.11.0 - 2026-12-07
 

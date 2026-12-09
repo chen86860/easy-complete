@@ -18,12 +18,14 @@ import {
   SETTINGS,
 } from "@easy-complete/api-bindings-wrappers";
 import { Command, substituteAlias } from "@easy-complete/shell-parser";
+import { isCommandAvailable } from "./commandInstalled.js";
 import {
   getSpecPath,
   loadSubcommandCached,
   serializeSpecLocation,
 } from "./loadSpec.js";
 import {
+  MissingSpecError,
   ParseArgumentsError,
   ParsingHistoryError,
   UpdateStateError,
@@ -795,6 +797,23 @@ const parseArgumentsCached = async (
     await getSpecPath(tokenText[0], context.currentWorkingDirectory),
   ];
   localLogger.debug({ locations });
+
+  // Only filter top-level global commands (not recursive `loadSpec` targets
+  // like `docker compose` -> `docker-compose`, local specs, or history).
+  // Checked before the parser-cache return so PATH/setting changes take effect immediately.
+  if (
+    !isParsingHistory &&
+    startIndex === 0 &&
+    !specLocations &&
+    locations.length === 1 &&
+    locations[0].type === SpecLocationSource.GLOBAL &&
+    !(await isCommandAvailable(locations[0].name, context))
+  ) {
+    localLogger.info(
+      `Skipping spec for uninstalled command ${locations[0].name}`,
+    );
+    throw new MissingSpecError("Command is not installed locally");
+  }
 
   let cacheKey = "";
   for (let i = 0; i < locations.length; i += 1) {

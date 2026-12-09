@@ -238,6 +238,17 @@ export function AutocompleteSection({
           </Row>
         )}
         <Row
+          label={t("behavior.onlyInstalledCommands")}
+          description={t("behavior.onlyInstalledCommandsDescription")}
+        >
+          <Toggle
+            checked={Boolean(
+              settingOrDefault(settings, SETTINGS.ONLY_INSTALLED_COMMANDS),
+            )}
+            onChange={(value) => set(SETTINGS.ONLY_INSTALLED_COMMANDS, value)}
+          />
+        </Row>
+        <Row
           label={t("autocomplete.disableForCommands")}
           description={t("autocomplete.disableForCommandsDescription")}
           last

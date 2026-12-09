@@ -14,7 +14,9 @@ import React, {
 } from "react";
 
 import logger from "loglevel";
+import { Suggestion as SuggestionT } from "@easy-complete/shared/internal";
 import { getCWDForFilesAndFolders } from "@easy-complete/shared/utils";
+import type { RowComponentProps } from "react-window";
 import * as jsxRuntime from "react/jsx-runtime";
 import { getMaxHeight, getMaxWidth, POPOUT_WIDTH } from "./window";
 import { useParseArgumentsEffect } from "./parser/hooks";
@@ -59,6 +61,50 @@ const getIconPath = (cwd: string): string => {
   const { home } = fig.constants ?? {};
   const path = home && cwd.startsWith("~") ? home + cwd.slice(1) : cwd;
   return path.startsWith("//") ? path.slice(1) : path;
+};
+
+type SuggestionRowProps = {
+  suggestions: SuggestionT[];
+  commonPrefix: string;
+  onClick: (item: SuggestionT) => void;
+  selectedIndex: number;
+  searchTerm: string;
+  fuzzySearchEnabled: boolean;
+  iconPath: string;
+  iconSize: number;
+};
+
+const SuggestionRow = ({
+  index,
+  style,
+  ariaAttributes,
+  suggestions,
+  commonPrefix,
+  onClick,
+  selectedIndex,
+  searchTerm,
+  fuzzySearchEnabled,
+  iconPath,
+  iconSize,
+}: RowComponentProps<SuggestionRowProps>) => {
+  const suggestion = suggestions[index];
+  if (!suggestion) {
+    return null;
+  }
+  return (
+    <Suggestion
+      style={style}
+      ariaAttributes={ariaAttributes}
+      suggestion={suggestion}
+      commonPrefix={commonPrefix}
+      onClick={onClick}
+      isActive={selectedIndex === index}
+      searchTerm={searchTerm}
+      fuzzySearchEnabled={fuzzySearchEnabled}
+      iconPath={iconPath}
+      iconSize={iconSize}
+    />
+  );
 };
 
 function App() {
@@ -395,6 +441,29 @@ function App() {
 
   const { ref: autocompleteWindowRef } = useDynamicResizeObserver({ onResize });
 
+  const rowProps = useMemo<SuggestionRowProps>(
+    () => ({
+      suggestions,
+      commonPrefix: commonPrefix || "",
+      onClick: insertTextForItem,
+      selectedIndex,
+      searchTerm,
+      fuzzySearchEnabled,
+      iconPath,
+      iconSize: size.itemSize * 0.75,
+    }),
+    [
+      suggestions,
+      commonPrefix,
+      insertTextForItem,
+      selectedIndex,
+      searchTerm,
+      fuzzySearchEnabled,
+      iconPath,
+      size.itemSize,
+    ],
+  );
+
   if (isHidden) {
     return <div ref={autocompleteWindowRef} id="autocompleteWindow" />;
   }
@@ -489,24 +558,12 @@ function App() {
               className={listClasses.filter((x) => !!x).join(" ")}
               onResize={scrollToItemCallback}
               ref={listRef}
-              itemSize={size.itemSize}
+              rowHeight={size.itemSize}
               width="100%"
-              itemCount={Math.round(suggestions.length)}
-            >
-              {({ index, style }) => (
-                <Suggestion
-                  style={style}
-                  suggestion={suggestions[index]}
-                  commonPrefix={commonPrefix || ""}
-                  onClick={insertTextForItem}
-                  isActive={selectedIndex === index}
-                  searchTerm={searchTerm}
-                  fuzzySearchEnabled={fuzzySearchEnabled}
-                  iconPath={iconPath}
-                  iconSize={size.itemSize * 0.75}
-                />
-              )}
-            </AutoSizedList>
+              rowCount={Math.round(suggestions.length)}
+              rowComponent={SuggestionRow}
+              rowProps={rowProps}
+            />
             <div className="scrollbar-none flex flex-shrink-0 flex-row">
               {descriptionPosition === "unknown" && description}
               {isLoading && (

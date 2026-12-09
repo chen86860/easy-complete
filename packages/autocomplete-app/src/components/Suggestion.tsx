@@ -8,6 +8,11 @@ import SuggestionIcon from "./SuggestionIcon";
 
 type SuggestionProps = {
   style: CSSProperties;
+  ariaAttributes?: {
+    "aria-posinset": number;
+    "aria-setsize": number;
+    role: "listitem";
+  };
   suggestion: SuggestionT;
   onClick: (item: SuggestionT) => void;
   isActive: boolean;
@@ -277,6 +282,7 @@ const getTitle = (
 
 const Suggestion = ({
   style,
+  ariaAttributes,
   suggestion,
   commonPrefix,
   searchTerm,
@@ -300,6 +306,7 @@ const Suggestion = ({
 
   return (
     <div
+      {...ariaAttributes}
       style={style}
       className={`flex items-center overflow-hidden pl-1.5 ${
         isActive ? "bg-selected-bg brightness-95" : ""

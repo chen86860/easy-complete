@@ -218,6 +218,11 @@ pub async fn api_request(
         Ok(request) => {
             let id = request.id;
             trace!(?request, %window_id, "Received request");
+            let is_clear_help_cache = matches!(
+                request.submessage,
+                Some(ClientOriginatedSubMessage::UpdateSettingsPropertyRequest(ref req))
+                    if req.key.as_deref() == Some("autocomplete.helpFallback.clearCache")
+            );
             if let Err(err) = validate_window_request(&window_id, &request) {
                 ServerOriginatedMessage {
                     id,
@@ -241,7 +246,18 @@ pub async fn api_request(
                 )
                 .await
                 {
-                    Ok(response) => response,
+                    Ok(response) => {
+                        if is_clear_help_cache {
+                            let _ = proxy.send_event(Event::WindowEvent {
+                                window_id: AUTOCOMPLETE_ID,
+                                window_event: WindowEvent::Event {
+                                    event_name: "clear-cache".into(),
+                                    payload: Some("[]".into()),
+                                },
+                            });
+                        }
+                        response
+                    },
                     Err(err) => {
                         warn!(?err, ?id, "Error handling request");
                         ServerOriginatedMessage {

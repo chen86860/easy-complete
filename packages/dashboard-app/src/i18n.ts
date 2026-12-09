@@ -69,6 +69,11 @@ const en = {
   "behavior.helpFallback": "Learn Commands From Their Help",
   "behavior.helpFallbackDescription":
     "For a command without built-in completions, read its --help once and suggest its subcommands and options. Only runs compiled programs and Python, Node or Ruby scripts",
+  "behavior.clearHelpCache": "Learned Command Cache",
+  "behavior.clearHelpCacheDescription":
+    "Clear cached completions learned from --help so updated CLIs are re-read",
+  "behavior.clearHelpCacheButton": "Clear Cache",
+  "behavior.clearHelpCacheDone": "Cleared",
   "behavior.onlyInstalledCommands": "Only Complete Installed Commands",
   "behavior.onlyInstalledCommandsDescription":
     "Skip built-in completions for commands not found in your shell environment. Always allows shell builtins, functions, aliases, and remote sessions",
@@ -256,6 +261,11 @@ const zhCN: Record<TranslationKey, string> = {
   "behavior.helpFallback": "从帮助信息学习命令",
   "behavior.helpFallbackDescription":
     "没有内置补全的命令，读取一次它的 --help，提示其中的子命令和选项。只运行编译好的程序和 Python、Node、Ruby 脚本",
+  "behavior.clearHelpCache": "已学习命令缓存",
+  "behavior.clearHelpCacheDescription":
+    "清除从 --help 学习并缓存的补全结果，便于重新读取升级后的命令",
+  "behavior.clearHelpCacheButton": "清除缓存",
+  "behavior.clearHelpCacheDone": "已清除",
   "behavior.onlyInstalledCommands": "仅补全已安装的命令",
   "behavior.onlyInstalledCommandsDescription":
     "跳过当前 Shell 环境中未安装命令的内置补全。Shell 内建命令、函数、别名及远程会话始终放行",

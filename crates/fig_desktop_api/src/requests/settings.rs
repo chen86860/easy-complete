@@ -54,6 +54,20 @@ pub async fn update(request: UpdateSettingsPropertyRequest) -> RequestResult {
                 fig_settings::settings::set_value(key, value).map_err(|err| format!("Failed setting {key}: {err}"))?;
                 return RequestResult::success();
             }
+            if key == "autocomplete.helpFallback.clearCache" {
+                if let Ok(cache_dir) = fig_util::directories::cache_dir() {
+                    let help_dir = cache_dir.join("help-specs");
+                    if let Ok(entries) = std::fs::read_dir(&help_dir) {
+                        for entry in entries.flatten() {
+                            let path = entry.path();
+                            if path.extension().and_then(std::ffi::OsStr::to_str) == Some("json") {
+                                let _ = std::fs::remove_file(&path);
+                            }
+                        }
+                    }
+                }
+                return RequestResult::success();
+            }
             fig_settings::settings::set_value(key, value).map_err(|err| format!("Failed setting {key}: {err}"))?;
         },
         (Some(key), None) => {

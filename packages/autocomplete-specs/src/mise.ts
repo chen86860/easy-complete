@@ -455,6 +455,11 @@ const completionSpec: Fig.Spec = {
             "Remove files that dotfile groups deployed but no active entry deploys now",
         },
         {
+          name: "--force-restart",
+          description:
+            "Skip restart_when checks and restart services that need it without waiting",
+        },
+        {
           name: "--only",
           description: "Run only these parts",
           args: {
@@ -500,6 +505,15 @@ const completionSpec: Fig.Spec = {
       ],
 
       subcommands: [
+        {
+          name: "pull",
+          description:
+            "Keep this host converged with a configuration repository, as root",
+        },
+        {
+          name: "ssh",
+          description: "Manage SSH trust from `[bootstrap.ssh]`",
+        },
         {
           name: "accounts",
           description: "Manage Linux users and groups",
@@ -2501,10 +2515,6 @@ const completionSpec: Fig.Spec = {
           name: "--force",
           description: "Replace a file at the target path mise did not write",
         },
-        {
-          name: "--include-bash-completion-lib",
-          description: "Retained for compatibility (no-op)",
-        },
         helpOption,
 
         {
@@ -3177,6 +3187,12 @@ const completionSpec: Fig.Spec = {
           name: "--allow-net",
           description: "Allow network to specific host",
           args: { name: "host" },
+        },
+        {
+          name: "--allow-connect-port",
+          description:
+            "Allow outbound TCP connections to PORT on any IP address",
+          args: { name: "port" },
         },
         {
           name: "--allow-read",
@@ -4064,7 +4080,6 @@ const completionSpec: Fig.Spec = {
           name: "--local",
           description: "Only show outdated tools defined in local configs",
         },
-        { name: "--monorepo", description: "Placeholder for monorepo checks" },
         { name: "--no-header", description: "Don't show table header" },
         helpOption,
 
@@ -4221,7 +4236,6 @@ const completionSpec: Fig.Spec = {
           name: "--dry-run-code",
           description: "Like --dry-run but exits 1 if there is anything to do",
         },
-        { name: "--monorepo", description: "Placeholder for monorepo pruning" },
         { name: "--tools", description: "Prune only unused versions of tools" },
         helpOption,
 
@@ -5175,17 +5189,6 @@ const completionSpec: Fig.Spec = {
           ],
         },
         {
-          name: ["run", "r"],
-          description: "Run task(s)",
-          args: {
-            name: "task",
-            generators: tasksGenerator,
-            isVariadic: true,
-            isOptional: true,
-          },
-          options: [helpOption],
-        },
-        {
           name: "validate",
           description: "Validate tasks for common errors and issues",
           options: [
@@ -5636,6 +5639,10 @@ const completionSpec: Fig.Spec = {
           description: "Only show non-global tasks",
         },
         {
+          name: "--include-global",
+          description: "Show global tasks alongside the project's tasks",
+        },
+        {
           name: "--tag",
           description:
             "Only show tasks that have this tag; repeat to accept any of several",
@@ -5838,6 +5845,11 @@ const completionSpec: Fig.Spec = {
         {
           name: "--untrust",
           description: "Remove explicit trust for this config",
+        },
+        {
+          name: "--worktrees",
+          description:
+            "Trust this config in every checkout of its git repository",
         },
         helpOption,
       ],
@@ -6274,6 +6286,24 @@ const completionSpec: Fig.Spec = {
         {
           name: ["-J", "--json"],
           description: "Output in JSON format",
+        },
+        {
+          name: "--format",
+          description: "Output format",
+          args: {
+            name: "format",
+            suggestions: ["table", "json", "sarif"],
+          },
+        },
+        {
+          name: "--monorepo",
+          description:
+            "Also check the tools of every config root in `[monorepo].config_roots`",
+        },
+        {
+          name: "--no-global",
+          description:
+            "Skip tools from global and system configs and MISE_<TOOL>_VERSION env vars",
         },
         {
           name: "--no-header",
@@ -9653,6 +9683,16 @@ const completionSpec: Fig.Spec = {
       name: ["skills", "skill"],
       description: "List and link the agent skills that active tools ship",
       subcommands: [
+        {
+          name: "add",
+          description: "Add skills from a GitHub repository to mise.toml",
+          args: { name: "source" },
+        },
+        {
+          name: "upgrade",
+          description:
+            "Move declared skills to the newest commit their ref or version names",
+        },
         {
           name: ["ls", "list"],
           description: "List the skills the active tools declare",

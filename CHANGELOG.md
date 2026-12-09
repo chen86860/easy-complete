@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-- new: load custom personal completion specs from `~/Library/Application Support/easy-complete/specs/` (overrides built-in specs and works without enabling developer mode)
+- new: load custom personal completion specs from `~/Library/Application Support/easy-complete/specs/` (overrides built-in specs and works without enabling developer mode; legacy `~/.fig/autocomplete/build/` is no longer read)
 - new: `--help` learning now resolves `mise`, `volta`, `asdf`, and simple `exec` wrapper shims, extracts pipe-delimited and `(one of: ...)` option choices, and adds a Clear Cache button in Settings › Autocomplete
 - change: skip built-in completions for commands not installed in your shell environment; shell builtins, functions, aliases, and remote sessions still work, and you can turn this off in Settings › Autocomplete (#365)
 

@@ -23,7 +23,6 @@ import {
   importFromLocalhost,
   userSpecExists,
   USER_SPECS_DIR,
-  LEGACY_HOME_SPECS_DIR,
 } from "./loadHelpers.js";
 import { DisabledSpecError, MissingSpecError } from "./errors.js";
 import { createCache, specCache } from "./caches.js";
@@ -121,6 +120,56 @@ const isSafeSpecBasename = (basename: string): boolean =>
   !basename.includes("/") &&
   !basename.includes("\\");
 
+const hasDefaultExport = (
+  spec: SpecFileImport | undefined,
+): spec is SpecFileImport =>
+  Boolean(
+    spec &&
+      typeof spec === "object" &&
+      "default" in spec &&
+      spec.default !== undefined &&
+      spec.default !== null,
+  );
+
+const importUserSpec = async (
+  name: string,
+  diffVersionedFile: string | undefined,
+  localLogger: Logger,
+): Promise<SpecFileImport | undefined> => {
+  if (diffVersionedFile) {
+    if (
+      hasPathTraversal(diffVersionedFile) ||
+      diffVersionedFile.startsWith("/") ||
+      diffVersionedFile.startsWith("\\")
+    ) {
+      return undefined;
+    }
+    try {
+      const versioned = await importSpecFromFile(
+        `${name}/${diffVersionedFile}`,
+        USER_SPECS_DIR,
+        localLogger,
+      );
+      if (hasDefaultExport(versioned)) {
+        return versioned;
+      }
+    } catch (_err) {
+      // Only fall back to a flat `<name>.js` file during the initial `index`
+      // lookup (e.g. a flat user spec overriding a diff-versioned bundled spec).
+      if (diffVersionedFile !== "index") {
+        return undefined;
+      }
+    }
+  }
+
+  try {
+    const spec = await importSpecFromFile(name, USER_SPECS_DIR, localLogger);
+    return hasDefaultExport(spec) ? spec : undefined;
+  } catch (_err) {
+    return undefined;
+  }
+};
+
 export const importSpecFromLocation = async (
   specLocation: SpecLocation,
   localLogger: Logger = logger,
@@ -163,38 +212,29 @@ export const importSpecFromLocation = async (
   }
 
   if (!specFile && specLocation.type === SpecLocationSource.LOCAL) {
-    // Only allow local specs from the user's trusted spec directories
-    // (~/Library/Application Support/easy-complete/specs/ and legacy
-    // ~/.fig/autocomplete/build/) by default. Never auto-execute untrusted
-    // .fig/autocomplete/build/ scripts from arbitrary working directories
-    // unless developer mode is active.
-    const { name, path } = specLocation;
+    // Only allow personal specs from the user's trusted Easy Complete specs
+    // directory (~/Library/Application Support/easy-complete/specs/) by
+    // default. Never auto-execute untrusted .fig/autocomplete/build/ scripts
+    // from arbitrary working directories unless developer mode is active.
+    const { name, path, diffVersionedFile } = specLocation;
     const [dirname, basename] = splitPath(`${path || "~/"}${name}`);
     const isHomeSpec = dirname === "~/" && isSafeSpecBasename(basename);
 
     if (isHomeSpec) {
       if (await userSpecExists(basename)) {
-        try {
-          specFile = await importSpecFromFile(
-            basename,
-            USER_SPECS_DIR,
-            localLogger,
-          );
+        const userSpec = await importUserSpec(
+          basename,
+          diffVersionedFile,
+          localLogger,
+        );
+        if (userSpec) {
+          specFile = userSpec;
           resolvedLocation = {
             type: "private",
             namespace: "user",
             name: basename,
           };
-        } catch (_err) {
-          /* fall through to legacy home spec directory */
         }
-      }
-      if (!specFile) {
-        specFile = await importSpecFromFile(
-          basename,
-          LEGACY_HOME_SPECS_DIR,
-          localLogger,
-        );
       }
     } else if (isInDevMode() && isSafeSpecBasename(basename)) {
       specFile = await importSpecFromFile(
@@ -211,11 +251,10 @@ export const importSpecFromLocation = async (
       !name.startsWith("\\");
 
     if (isSafeGlobalName && (await userSpecExists(name))) {
-      try {
-        specFile = await importSpecFromFile(name, USER_SPECS_DIR, localLogger);
+      const userSpec = await importUserSpec(name, versionFileName, localLogger);
+      if (userSpec) {
+        specFile = userSpec;
         resolvedLocation = { type: "private", namespace: "user", name };
-      } catch (_err) {
-        /* fall through to bundled or legacy specs */
       }
     }
 
@@ -231,16 +270,6 @@ export const importSpecFromLocation = async (
       } catch (err) {
         localLogger.error("Unable to load bundled spec", err);
         throw err;
-      }
-    } else if (!specFile && isSafeGlobalName) {
-      try {
-        specFile = await importSpecFromFile(
-          name,
-          LEGACY_HOME_SPECS_DIR,
-          localLogger,
-        );
-      } catch (_err) {
-        /* empty */
       }
     }
   }

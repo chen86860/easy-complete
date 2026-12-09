@@ -14,7 +14,6 @@ vi.mock("../src/loadHelpers", () => ({
   bundledSpecExists: vi.fn().mockResolvedValue(false),
   userSpecExists: vi.fn().mockResolvedValue(false),
   USER_SPECS_DIR: "~/Library/Application Support/easy-complete/specs/",
-  LEGACY_HOME_SPECS_DIR: "~/.fig/autocomplete/build/",
   importSpecFromFile: vi.fn().mockRejectedValue(new Error("no file")),
   isDiffVersionedSpec: vi.fn().mockResolvedValue(false),
 }));

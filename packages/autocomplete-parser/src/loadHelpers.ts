@@ -18,7 +18,6 @@ import { LoadLocalSpecError, BundledSpecError } from "./errors.js";
 
 export const USER_SPECS_DIR =
   "~/Library/Application Support/easy-complete/specs/";
-export const LEGACY_HOME_SPECS_DIR = "~/.fig/autocomplete/build/";
 
 export type SpecFileImport =
   | {
@@ -182,12 +181,12 @@ const userSpecsDirCache = createCache<{
   entries: Set<string>;
   expiresAt: number;
 }>();
-let userSpecsDirRequest: Promise<Set<string>> | undefined;
+const userSpecsDirInFlight = createCache<Promise<Set<string>>>();
 
 export function clearSpecIndex() {
   bundledSpecIndexRequest = undefined;
   userSpecsDirCache.clear();
-  userSpecsDirRequest = undefined;
+  userSpecsDirInFlight.clear();
 }
 
 const loadUserSpecEntries = async (): Promise<Set<string>> => {
@@ -196,30 +195,27 @@ const loadUserSpecEntries = async (): Promise<Set<string>> => {
     return cached.entries;
   }
 
-  if (userSpecsDirRequest === undefined) {
-    userSpecsDirRequest = withTimeout(1000, flist(USER_SPECS_DIR))
-      .then((fileNames) => {
-        const entries = new Set(fileNames);
+  const existing = userSpecsDirInFlight.get("entries");
+  if (existing) {
+    return existing;
+  }
+
+  const request = withTimeout(1000, flist(USER_SPECS_DIR))
+    .then((fileNames) => new Set(fileNames))
+    .catch(() => new Set<string>())
+    .then((entries) => {
+      if (userSpecsDirInFlight.get("entries") === request) {
         userSpecsDirCache.set("entries", {
           entries,
           expiresAt: Date.now() + USER_SPECS_CACHE_TTL_MS,
         });
-        return entries;
-      })
-      .catch(() => {
-        const empty = new Set<string>();
-        userSpecsDirCache.set("entries", {
-          entries: empty,
-          expiresAt: Date.now() + USER_SPECS_CACHE_TTL_MS,
-        });
-        return empty;
-      })
-      .finally(() => {
-        userSpecsDirRequest = undefined;
-      });
-  }
+        userSpecsDirInFlight.delete("entries");
+      }
+      return entries;
+    });
 
-  return userSpecsDirRequest;
+  userSpecsDirInFlight.set("entries", request);
+  return request;
 };
 
 export async function userSpecExists(name: string): Promise<boolean> {

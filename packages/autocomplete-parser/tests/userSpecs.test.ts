@@ -53,4 +53,27 @@ describe("userSpecExists", () => {
     expect(await userSpecExists("second")).toBe(true);
     expect(flist).toHaveBeenCalledTimes(3);
   });
+
+  it("ignores stale in-flight directory listings after resetCaches", async () => {
+    let resolveFirst!: (files: string[]) => void;
+    const firstPromise = new Promise<string[]>((resolve) => {
+      resolveFirst = resolve;
+    });
+
+    (flist as Mock)
+      .mockReturnValueOnce(firstPromise)
+      .mockResolvedValueOnce(["fresh.js"]);
+
+    const staleCall = userSpecExists("fresh");
+    resetCaches();
+
+    expect(await userSpecExists("fresh")).toBe(true);
+
+    // Resolving the stale request must not overwrite the fresh cache entry.
+    resolveFirst([]);
+    await staleCall;
+
+    expect(await userSpecExists("fresh")).toBe(true);
+    expect(flist).toHaveBeenCalledTimes(2);
+  });
 });

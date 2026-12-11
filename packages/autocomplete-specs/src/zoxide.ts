@@ -7,6 +7,14 @@ const completion: Fig.Spec = {
       description: "Add a new directory or increment its rank",
       options: [
         {
+          name: ["-s", "--score"],
+          description:
+            "The rank to increment the entry if it exists or initialize it with if it doesn't",
+          args: {
+            name: "score",
+          },
+        },
+        {
           name: ["-h", "--help"],
           description: "Print help information",
         },
@@ -22,17 +30,55 @@ const completion: Fig.Spec = {
       },
     },
     {
-      name: "import",
-      description: "Import entries from another application",
+      name: "edit",
+      description: "Edit the database",
       options: [
         {
-          name: "--from",
-          description: "Application to import from",
-          args: {
-            name: "from",
-            suggestions: ["autojump", "z"],
-          },
+          name: ["-h", "--help"],
+          description: "Print help information",
         },
+        {
+          name: ["-V", "--version"],
+          description: "Print version information",
+        },
+      ],
+    },
+    {
+      name: "import",
+      description: "Import entries from another application",
+      subcommands: [
+        {
+          name: "atuin",
+          description: "Import from atuin",
+          args: { name: "path", isOptional: true, template: "filepaths" },
+        },
+        {
+          name: "autojump",
+          description: "Import from autojump",
+          args: { name: "path", template: "filepaths" },
+        },
+        {
+          name: "fasd",
+          description: "Import from fasd",
+          args: { name: "path", template: "filepaths" },
+        },
+        {
+          name: "z",
+          description: "Import from z",
+          args: { name: "path", template: "filepaths" },
+        },
+        {
+          name: "z.lua",
+          description: "Import from z.lua",
+          args: { name: "path", template: "filepaths" },
+        },
+        {
+          name: "zsh-z",
+          description: "Import from zsh-z",
+          args: { name: "path", template: "filepaths" },
+        },
+      ],
+      options: [
         {
           name: "--merge",
           description: "Merge into existing database",
@@ -46,10 +92,6 @@ const completion: Fig.Spec = {
           description: "Print version information",
         },
       ],
-      args: {
-        name: "path",
-        template: "filepaths",
-      },
     },
     {
       name: "init",
@@ -96,6 +138,7 @@ const completion: Fig.Spec = {
           "nushell",
           "posix",
           "powershell",
+          "tcsh",
           "xonsh",
           "zsh",
         ],
@@ -115,8 +158,16 @@ const completion: Fig.Spec = {
           },
         },
         {
-          name: "--all",
-          description: "Show deleted directories",
+          name: "--base-dir",
+          description: "Only search within this directory",
+          args: {
+            name: "path",
+            template: "folders",
+          },
+        },
+        {
+          name: ["-a", "--all"],
+          description: "Show unavailable directories",
         },
         {
           name: ["-i", "--interactive"],
@@ -151,10 +202,6 @@ const completion: Fig.Spec = {
       description: "Remove a directory from the database",
       options: [
         {
-          name: ["-i", "--interactive"],
-          description: "Use interactive selection",
-        },
-        {
           name: ["-h", "--help"],
           description: "Print help information",
         },
@@ -166,6 +213,7 @@ const completion: Fig.Spec = {
       args: {
         name: "paths",
         isOptional: true,
+        isVariadic: true,
         template: "folders",
       },
     },

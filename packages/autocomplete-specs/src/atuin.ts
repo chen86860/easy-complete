@@ -138,6 +138,14 @@ const completionSpec: Fig.Spec = {
           },
         },
         {
+          name: "--style",
+          description: "Print each entry as JSON, with all of its fields",
+          args: {
+            name: "style",
+            suggestions: ["json", "ndjson"],
+          },
+        },
+        {
           name: ["--interactive", "-i"],
           description: "Open interactive search UI",
         },
@@ -699,6 +707,31 @@ const completionSpec: Fig.Spec = {
           args: {
             name: "sync",
           },
+        },
+        {
+          name: "--sync-mode",
+          description: "How to sync encrypted records",
+          args: {
+            name: "mode",
+            suggestions: ["full", "upload", "download", "off"],
+          },
+        },
+        {
+          name: "--mods",
+          description:
+            "Install Atuin's mod in the agents that have Atuin's hooks",
+        },
+        {
+          name: "--no-mods",
+          description: "Take Atuin's mod out of your agents",
+        },
+        {
+          name: "--ai-resume",
+          description: "Resume agent threads with ctrl-t",
+        },
+        {
+          name: "--no-ai-resume",
+          description: "Disable resuming agent threads with ctrl-t",
         },
         {
           name: "--yes",
@@ -1271,6 +1304,25 @@ const completionSpec: Fig.Spec = {
           ],
         },
         {
+          name: "status",
+          description:
+            "Show whether a thread is captured, and who can open it on Atuin Hub",
+          options: [
+            {
+              name: "--style",
+              description: "How output is rendered",
+              args: {
+                name: "style",
+                suggestions: ["auto", "plain", "pretty", "json", "ndjson"],
+              },
+            },
+          ],
+          args: {
+            name: "id",
+            suggestions: ["latest"],
+          },
+        },
+        {
           name: "search",
           description:
             "Full-text search across captured threads, most relevant first.",
@@ -1681,6 +1733,67 @@ const completionSpec: Fig.Spec = {
                 name: "slug",
               },
             },
+          ],
+        },
+        {
+          name: "orgs",
+          description:
+            "Show which organizations the threads in a directory are shared with",
+          options: [
+            {
+              name: "--style",
+              description: "How the answer is printed",
+              args: {
+                name: "style",
+                suggestions: ["plain", "json"],
+              },
+            },
+          ],
+          args: {
+            name: "dir",
+            isOptional: true,
+            template: "folders",
+          },
+        },
+      ],
+    },
+    {
+      name: "hub",
+      description: "Manage who can open your threads on Atuin Hub",
+      subcommands: [
+        {
+          name: "share",
+          description: "Share a thread by link on Atuin Hub",
+          args: {
+            name: "id",
+            suggestions: ["latest"],
+          },
+        },
+        {
+          name: "unshare",
+          description:
+            "Stop sharing a thread and revoke its links on Atuin Hub",
+          options: [
+            {
+              name: "--style",
+              description: "How output is rendered",
+              args: {
+                name: "style",
+                suggestions: ["auto", "plain", "pretty", "json", "ndjson"],
+              },
+            },
+          ],
+          args: {
+            name: "id",
+            suggestions: ["latest"],
+          },
+        },
+        {
+          name: "label",
+          description: "Put labels on a thread on Atuin Hub",
+          args: [
+            { name: "id", suggestions: ["latest"] },
+            { name: "label", isVariadic: true },
           ],
         },
       ],

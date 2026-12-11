@@ -6,6 +6,7 @@
 
 - 新增：`biome`、`opencode`、`orb` / `orbctl`、`jj`（Jujutsu）、`lazygit` 和 `duckdb` 的内置补全
 - 变更：刷新 `zoxide`（0.11）、`mise`（2026.12）和 `atuin`（18.26）补全，同步新增的子命令与选项（如 `zoxide edit`、`zoxide import`、`mise skills add`、`mise bootstrap pull`、`atuin hub`）
+- 新增：支持从用户受信任目录 `~/Library/Application Support/easy-complete/specs/` 加载个人自定义补全脚本（无需开启开发者模式，可覆盖内置补全；不再读取旧的 `~/.fig/autocomplete/build/`）
 - 新增：「从帮助信息学习命令」支持透传 `mise`、`volta`、`asdf` 及简单 `exec` 包装脚本 shim，增强 `[a|b|c]` 与 `(one of: ...)` 等选项枚举值解析，并在设置「补全」中新增“清除缓存”按钮
 - 变更：未在当前 Shell 环境中安装的命令不再加载内置补全；Shell 内建命令、函数、别名和远程会话不受影响，可在设置「补全」中关闭「仅补全已安装的命令」（#365）
 

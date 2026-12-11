@@ -12,6 +12,8 @@ import { MissingSpecError } from "../src/errors";
 
 vi.mock("../src/loadHelpers", () => ({
   bundledSpecExists: vi.fn().mockResolvedValue(false),
+  userSpecExists: vi.fn().mockResolvedValue(false),
+  USER_SPECS_DIR: "~/Library/Application Support/easy-complete/specs/",
   importSpecFromFile: vi.fn().mockRejectedValue(new Error("no file")),
   isDiffVersionedSpec: vi.fn().mockResolvedValue(false),
 }));

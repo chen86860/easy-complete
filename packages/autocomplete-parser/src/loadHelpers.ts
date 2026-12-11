@@ -7,12 +7,17 @@ import {
 } from "@easy-complete/shared/utils";
 import {
   executeCommand,
+  flist,
   fread,
   isInDevMode,
 } from "@easy-complete/api-bindings-wrappers";
 import z from "zod";
+import { createCache } from "./caches.js";
 import { MOST_USED_SPECS } from "./constants.js";
 import { LoadLocalSpecError, BundledSpecError } from "./errors.js";
+
+export const USER_SPECS_DIR =
+  "~/Library/Application Support/easy-complete/specs/";
 
 export type SpecFileImport =
   | {
@@ -171,8 +176,58 @@ let bundledSpecIndexRequest:
     }>
   | undefined;
 
+const USER_SPECS_CACHE_TTL_MS = 5_000;
+const userSpecsDirCache = createCache<{
+  entries: Set<string>;
+  expiresAt: number;
+}>();
+const userSpecsDirInFlight = createCache<Promise<Set<string>>>();
+
 export function clearSpecIndex() {
   bundledSpecIndexRequest = undefined;
+  userSpecsDirCache.clear();
+  userSpecsDirInFlight.clear();
+}
+
+const loadUserSpecEntries = async (): Promise<Set<string>> => {
+  const cached = userSpecsDirCache.get("entries");
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.entries;
+  }
+
+  const existing = userSpecsDirInFlight.get("entries");
+  if (existing) {
+    return existing;
+  }
+
+  const request = withTimeout(1000, flist(USER_SPECS_DIR))
+    .then((fileNames) => new Set(fileNames))
+    .catch(() => new Set<string>())
+    .then((entries) => {
+      if (userSpecsDirInFlight.get("entries") === request) {
+        userSpecsDirCache.set("entries", {
+          entries,
+          expiresAt: Date.now() + USER_SPECS_CACHE_TTL_MS,
+        });
+        userSpecsDirInFlight.delete("entries");
+      }
+      return entries;
+    });
+
+  userSpecsDirInFlight.set("entries", request);
+  return request;
+};
+
+export async function userSpecExists(name: string): Promise<boolean> {
+  if (!name) {
+    return false;
+  }
+  const entries = await loadUserSpecEntries();
+  if (entries.size === 0) {
+    return false;
+  }
+  const topSegment = name.split("/")[0];
+  return entries.has(`${topSegment}.js`) || entries.has(topSegment);
 }
 
 const INDEX_ZOD = z.object({

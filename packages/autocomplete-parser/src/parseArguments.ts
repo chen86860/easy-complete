@@ -19,6 +19,7 @@ import {
 } from "@easy-complete/api-bindings-wrappers";
 import { Command, substituteAlias } from "@easy-complete/shell-parser";
 import { isCommandAvailable } from "./commandInstalled.js";
+import { userSpecExists } from "./loadHelpers.js";
 import {
   getSpecPath,
   loadSubcommandCached,
@@ -807,7 +808,8 @@ const parseArgumentsCached = async (
     !specLocations &&
     locations.length === 1 &&
     locations[0].type === SpecLocationSource.GLOBAL &&
-    !(await isCommandAvailable(locations[0].name, context))
+    !(await isCommandAvailable(locations[0].name, context)) &&
+    !(await userSpecExists(locations[0].name))
   ) {
     localLogger.info(
       `Skipping spec for uninstalled command ${locations[0].name}`,

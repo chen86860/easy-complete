@@ -1,28 +1,32 @@
-// Covers lazygit CLI flags and initial panel subcommands.
+// Covers lazygit CLI flags and the optional initial panel.
 const completionSpec: Fig.Spec = {
   name: "lazygit",
   description: "Simple terminal UI for git commands",
   parserDirectives: {
     flagsArePosixNoncompliant: true,
   },
-  subcommands: [
-    {
-      name: "status",
-      description: "Open lazygit focused on the status panel",
-    },
-    {
-      name: "branch",
-      description: "Open lazygit focused on the branches panel",
-    },
-    {
-      name: "log",
-      description: "Open lazygit focused on the commits log panel",
-    },
-    {
-      name: "stash",
-      description: "Open lazygit focused on the stash panel",
-    },
-  ],
+  args: {
+    name: "panel",
+    isOptional: true,
+    suggestions: [
+      {
+        name: "status",
+        description: "Open lazygit focused on the status panel",
+      },
+      {
+        name: "branch",
+        description: "Open lazygit focused on the branches panel",
+      },
+      {
+        name: "log",
+        description: "Open lazygit focused on the commits log panel",
+      },
+      {
+        name: "stash",
+        description: "Open lazygit focused on the stash panel",
+      },
+    ],
+  },
   options: [
     {
       name: ["-p", "--path"],

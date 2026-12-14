@@ -2,7 +2,7 @@
 
 [English](./CHANGELOG.md) · **简体中文**
 
-## Unreleased
+## v2.12.0 - 2026-12-14
 
 - 新增：`biome`、`opencode`、`orb` / `orbctl`、`jj`（Jujutsu）、`lazygit` 和 `duckdb` 的内置补全
 - 变更：刷新 `zoxide`（0.11）、`mise`（2026.12）和 `atuin`（18.26）补全，同步新增的子命令与选项（如 `zoxide edit`、`zoxide import`、`mise skills add`、`mise bootstrap pull`、`atuin hub`）

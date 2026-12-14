@@ -4,8 +4,8 @@
 
 ## Unreleased
 
-- change: the settings window matches macOS System Settings more closely, with centered switches, shorter descriptions, and labels that dim when the window is inactive
-- change: Settings › Autocomplete groups `--help` learning and the installed-commands filter under Command Sources
+- change: Settings › Autocomplete has a Command Sources group for `--help` learning and its cache
+- change: Only Complete Installed Commands is no longer shown in Settings and stays on. If it hides a command you do have, turn it off with `ec settings autocomplete.onlyInstalledCommands false`
 
 ## v2.12.0 - 2026-12-14
 

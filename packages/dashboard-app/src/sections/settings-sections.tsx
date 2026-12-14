@@ -233,6 +233,7 @@ export function AutocompleteSection({
         <Row
           label={t("behavior.helpFallback")}
           description={t("behavior.helpFallbackDescription")}
+          last={!helpFallbackOn}
         >
           <Toggle
             checked={helpFallbackOn}
@@ -243,6 +244,7 @@ export function AutocompleteSection({
           <Row
             label={t("behavior.clearHelpCache")}
             description={t("behavior.clearHelpCacheDescription")}
+            last
           >
             <button
               type="button"
@@ -255,18 +257,6 @@ export function AutocompleteSection({
             </button>
           </Row>
         )}
-        <Row
-          label={t("behavior.onlyInstalledCommands")}
-          description={t("behavior.onlyInstalledCommandsDescription")}
-          last
-        >
-          <Toggle
-            checked={Boolean(
-              settingOrDefault(settings, SETTINGS.ONLY_INSTALLED_COMMANDS),
-            )}
-            onChange={(value) => set(SETTINGS.ONLY_INSTALLED_COMMANDS, value)}
-          />
-        </Row>
       </Card>
 
       <Card title={t("behavior.suggestions")}>

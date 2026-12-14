@@ -72,9 +72,6 @@ const en = {
   "behavior.clearHelpCacheDescription": "Clear it to read --help again",
   "behavior.clearHelpCacheButton": "Clear Cache",
   "behavior.clearHelpCacheDone": "Cleared",
-  "behavior.onlyInstalledCommands": "Only Complete Installed Commands",
-  "behavior.onlyInstalledCommandsDescription":
-    "Shell builtins, functions, aliases and remote sessions are not affected",
   "behavior.sortOrder": "Sort Order",
   "behavior.byRelevance": "Recently used first",
   "behavior.alphabetical": "Alphabetical",
@@ -139,7 +136,7 @@ const en = {
   "about.viewPolicy": "View Policy",
   "about.releaseNotes": "Release Notes",
   "about.openSourceLicenses": "Open Source Licenses",
-  "about.licensePrefix": "Open source under the MIT License · Based on the",
+  "about.licensePrefix": "Open source under the MIT License, based on the",
   "about.upstreamName": "Amazon Q Developer CLI",
 
   "permission.status.checking": "Checking",
@@ -251,9 +248,6 @@ const zhCN: Record<TranslationKey, string> = {
   "behavior.clearHelpCacheDescription": "清除后会重新读取 --help",
   "behavior.clearHelpCacheButton": "清除缓存",
   "behavior.clearHelpCacheDone": "已清除",
-  "behavior.onlyInstalledCommands": "仅补全已安装的命令",
-  "behavior.onlyInstalledCommandsDescription":
-    "Shell 内建命令、函数、别名和远程会话不受影响",
   "behavior.sortOrder": "排序方式",
   "behavior.byRelevance": "最近使用优先",
   "behavior.alphabetical": "按字母顺序",
@@ -316,7 +310,7 @@ const zhCN: Record<TranslationKey, string> = {
   "about.viewPolicy": "查看政策",
   "about.releaseNotes": "发行说明",
   "about.openSourceLicenses": "开源许可证",
-  "about.licensePrefix": "基于 MIT 许可证开源 · 项目基于",
+  "about.licensePrefix": "基于 MIT 许可证开源，项目基于",
   "about.upstreamName": "Amazon Q Developer CLI",
 
   "permission.status.checking": "检查中",

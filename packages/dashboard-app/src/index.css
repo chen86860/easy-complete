@@ -141,6 +141,12 @@
   }
 }
 
+@utility mac-button-large {
+  /* The setup screen's buttons: there the button is the point of the page, not
+     a side action in a list of settings. */
+  @apply h-7 rounded-full px-3.5 font-medium;
+}
+
 @utility mac-button-primary {
   background: var(--dashboard-accent-color);
   color: #fff;
@@ -225,7 +231,7 @@
     --ds-sidebar-item-blurred: rgba(0, 0, 0, 0.43);
     --ds-title-blurred: rgba(0, 0, 0, 0.28);
 
-    --ds-label: #050505;
+    --ds-label: rgba(0, 0, 0, 0.85);
     --ds-label-strong: #000000;
     --ds-label-muted: rgba(0, 0, 0, 0.78);
     --ds-label-secondary: rgba(60, 60, 67, 0.68);

@@ -68,7 +68,9 @@
 }
 
 @utility mac-popup {
-  @apply relative inline-flex items-center rounded-lg transition-colors duration-100;
+  /* The hover capsule is taller than the text, so it overlaps the row's padding
+     to keep the row at its one-line height. */
+  @apply relative -my-[5px] inline-flex items-center rounded-lg transition-colors duration-100;
 
   & select {
     @apply max-w-[240px] appearance-none border-0 bg-transparent py-1 pl-2.5 pr-8 text-right text-[13px] outline-hidden;
@@ -117,10 +119,10 @@
 }
 
 @utility mac-button {
-  /* macOS 26 push buttons: capsules, a gray fill for ordinary actions and the
-     system accent for the one primary action. Like NSButton, no hover state:
-     only pressing changes them. */
-  @apply inline-flex h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-0 px-3.5 text-[13px] font-medium no-underline outline-hidden transition-[background-color,filter] duration-100;
+  /* System Settings push buttons: rounded rectangles, a gray fill for ordinary
+     actions and the system accent for the one primary action. Like NSButton, no
+     hover state: only pressing changes them. */
+  @apply inline-flex h-6 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border-0 px-3 text-[13px] font-normal no-underline outline-hidden transition-[background-color,filter] duration-100;
   background: var(--ds-fill);
   color: var(--ds-label);
 
@@ -201,7 +203,7 @@
   :root {
     color-scheme: light dark;
 
-    --ds-content-bg: #fbfbfd;
+    --ds-content-bg: #ffffff;
     --ds-field-bg: #ffffff;
     --ds-field-border: rgba(60, 60, 67, 0.22);
     --ds-fill: rgba(0, 0, 0, 0.06);
@@ -213,13 +215,15 @@
      <html> (and again on NSSystemColorsDidChange). WebKit resolves the CSS
      AccentColor keyword to blue here, so it must never override that value. */
     --dashboard-accent-color: AccentColor;
-    --ds-top-rgb: 251 251 253;
+    --ds-top-rgb: 255 255 255;
     --ds-top-highlight: rgba(255, 255, 255, 0.62);
     --ds-sidebar-bg: #f5f5f7;
     --ds-sidebar-border: rgba(60, 60, 67, 0.12);
     --ds-sidebar-item: rgba(0, 0, 0, 0.85);
     --ds-sidebar-icon: rgba(32, 33, 36, 0.92);
     --ds-sidebar-blurred-bg: rgba(0, 0, 0, 0.08);
+    --ds-sidebar-item-blurred: rgba(0, 0, 0, 0.43);
+    --ds-title-blurred: rgba(0, 0, 0, 0.28);
 
     --ds-label: #050505;
     --ds-label-strong: #000000;
@@ -228,12 +232,12 @@
     --ds-label-tertiary: rgba(60, 60, 67, 0.55);
     --ds-label-quaternary: rgba(60, 60, 67, 0.45);
 
-    --ds-separator: rgba(60, 60, 67, 0.1);
-    --ds-separator-weak: rgba(60, 60, 67, 0.08);
+    --ds-separator: rgba(0, 0, 0, 0.05);
+    --ds-separator-weak: rgba(0, 0, 0, 0.04);
 
-    --ds-card-bg: rgba(246, 246, 247, 0.74);
+    --ds-card-bg: #f7f7f7;
     --ds-card-bg-solid: rgba(246, 246, 247, 0.96);
-    --ds-card-border: rgba(255, 255, 255, 0.72);
+    --ds-card-border: transparent;
     --ds-card-inset: rgba(60, 60, 67, 0.05);
 
     --ds-control-bg: rgba(120, 120, 128, 0.16);
@@ -283,6 +287,8 @@
       --ds-sidebar-item: rgba(255, 255, 255, 0.92);
       --ds-sidebar-icon: rgba(235, 235, 245, 0.82);
       --ds-sidebar-blurred-bg: rgba(255, 255, 255, 0.12);
+      --ds-sidebar-item-blurred: rgba(255, 255, 255, 0.45);
+      --ds-title-blurred: rgba(255, 255, 255, 0.3);
 
       --ds-label: #f2f2f7;
       --ds-label-strong: #ffffff;
@@ -397,8 +403,15 @@
 
   html.dashboard-window-blurred .dashboard-sidebar-item-active {
     background: var(--ds-sidebar-blurred-bg);
-    color: var(--ds-sidebar-item);
     box-shadow: none;
+  }
+
+  /* The window's title and sidebar labels dim with it; the content does not. */
+  html.dashboard-window-blurred .dashboard-sidebar-item {
+    color: var(--ds-sidebar-item-blurred);
+  }
+  html.dashboard-window-blurred .dashboard-title {
+    color: var(--ds-title-blurred);
   }
 
   button,

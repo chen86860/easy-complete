@@ -2,6 +2,11 @@
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- change: the settings window matches macOS System Settings more closely, with centered switches, shorter descriptions, and labels that dim when the window is inactive
+- change: Settings › Autocomplete groups `--help` learning and the installed-commands filter under Command Sources
+
 ## v2.12.0 - 2026-12-14
 
 - new: completions for `biome`, `opencode`, `orb` / `orbctl`, `jj` (Jujutsu), `lazygit`, and `duckdb`

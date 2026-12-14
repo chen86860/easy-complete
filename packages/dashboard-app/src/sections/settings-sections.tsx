@@ -213,6 +213,24 @@ export function AutocompleteSection({
           />
         </Row>
         <Row
+          label={t("autocomplete.disableForCommands")}
+          description={t("autocomplete.disableForCommandsDescription")}
+          last
+        >
+          <TextInput
+            value={
+              Array.isArray(disabledCommands) ? disabledCommands.join(", ") : ""
+            }
+            placeholder={t("autocomplete.disableForCommandsPlaceholder")}
+            onChange={(value) =>
+              set(SETTINGS.DISABLE_FOR_COMMANDS, parseCommandList(value))
+            }
+          />
+        </Row>
+      </Card>
+
+      <Card title={t("autocomplete.commandSources")}>
+        <Row
           label={t("behavior.helpFallback")}
           description={t("behavior.helpFallbackDescription")}
         >
@@ -240,27 +258,13 @@ export function AutocompleteSection({
         <Row
           label={t("behavior.onlyInstalledCommands")}
           description={t("behavior.onlyInstalledCommandsDescription")}
+          last
         >
           <Toggle
             checked={Boolean(
               settingOrDefault(settings, SETTINGS.ONLY_INSTALLED_COMMANDS),
             )}
             onChange={(value) => set(SETTINGS.ONLY_INSTALLED_COMMANDS, value)}
-          />
-        </Row>
-        <Row
-          label={t("autocomplete.disableForCommands")}
-          description={t("autocomplete.disableForCommandsDescription")}
-          last
-        >
-          <TextInput
-            value={
-              Array.isArray(disabledCommands) ? disabledCommands.join(", ") : ""
-            }
-            placeholder={t("autocomplete.disableForCommandsPlaceholder")}
-            onChange={(value) =>
-              set(SETTINGS.DISABLE_FOR_COMMANDS, parseCommandList(value))
-            }
           />
         </Row>
       </Card>
@@ -346,11 +350,7 @@ export function AutocompleteSection({
         </Row>
         {showAutoExecute ? (
           <>
-            <Row
-              label={t("behavior.executeAfterTrailingSpace")}
-              description={t("behavior.executeAfterTrailingSpaceDescription")}
-              nested
-            >
+            <Row label={t("behavior.executeAfterTrailingSpace")} nested>
               <Toggle
                 checked={Boolean(
                   settingOrDefault(
@@ -401,10 +401,7 @@ export function AutocompleteSection({
             onChange={(value) => set(SETTINGS.HISTORY_MODE, value)}
           />
         </Row>
-        <Row
-          label={t("behavior.mergeAllShells")}
-          description={t("behavior.mergeAllShellsDescription")}
-        >
+        <Row label={t("behavior.mergeAllShells")}>
           <Toggle
             checked={Boolean(
               settingOrDefault(settings, SETTINGS.HISTORY_MERGE_SHELLS),
@@ -488,11 +485,7 @@ export function AppearanceSection({
             onChange={(value) => set(SETTINGS.WIDTH, value)}
           />
         </Row>
-        <Row
-          label={t("appearance.maxHeight")}
-          description={t("appearance.maxHeightDescription")}
-          last
-        >
+        <Row label={t("appearance.maxHeight")} last>
           <NumberInput
             value={Number(settingOrDefault(settings, SETTINGS.HEIGHT))}
             min={80}
@@ -649,11 +642,7 @@ export function AboutSection({
             onChange={(value) => set(SETTINGS.TELEMETRY_ENABLED, value)}
           />
         </Row>
-        <Row
-          label={t("about.privacyPolicy")}
-          description={t("about.privacyPolicyDescription")}
-          last
-        >
+        <Row label={t("about.privacyPolicy")} last>
           <AboutLinkButton
             href={PRIVACY_URL}
             label={t("about.viewPolicy")}

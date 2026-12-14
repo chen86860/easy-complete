@@ -2,6 +2,11 @@
 
 [English](./CHANGELOG.md) · **简体中文**
 
+## Unreleased
+
+- 变更：设置窗口更贴近 macOS 系统设置：开关垂直居中、说明更短，窗口未激活时标题和侧边栏文字变灰
+- 变更：设置「补全」中，「从帮助信息学习命令」和「仅补全已安装的命令」归到新的「命令来源」分组
+
 ## v2.12.0 - 2026-12-14
 
 - 新增：`biome`、`opencode`、`orb` / `orbctl`、`jj`（Jujutsu）、`lazygit` 和 `duckdb` 的内置补全

@@ -28,18 +28,18 @@ export function Row({
   return (
     <div
       className={clsx(
-        "relative flex min-h-[40px] items-center justify-between gap-4 py-2.5 pr-3.5",
-        nested ? "bg-(--ds-card-inset) pl-[34px]" : "pl-3.5",
+        "relative flex min-h-[38px] items-center justify-between gap-4 py-2.5 pr-2.5",
+        nested ? "bg-(--ds-card-inset) pl-[30px]" : "pl-2.5",
       )}
     >
       {last ? null : (
         <span
           aria-hidden
           className={clsx(
-            "absolute bottom-0 right-3.5 h-px",
+            "absolute bottom-0 right-2.5 h-px",
             nested
-              ? "left-[34px] bg-(--ds-separator-weak)"
-              : "left-3.5 bg-(--ds-separator)",
+              ? "left-[30px] bg-(--ds-separator-weak)"
+              : "left-2.5 bg-(--ds-separator)",
           )}
         />
       )}
@@ -59,7 +59,8 @@ export function Row({
           </div>
         ) : null}
       </div>
-      <div className="flex-shrink-0">
+      {/* Flex, so an inline control is centered instead of sitting on a text baseline. */}
+      <div className="flex flex-shrink-0 items-center">
         <RowLabelContext.Provider value={{ labelId, descriptionId }}>
           {children}
         </RowLabelContext.Provider>
@@ -78,11 +79,11 @@ export function Card({
   return (
     <section className="mb-5">
       {title ? (
-        <div className="mb-1.5 pl-3.5 text-[13px] font-semibold text-(--ds-label)">
+        <div className="mb-1.5 pl-2.5 text-[13px] font-semibold text-(--ds-label)">
           {title}
         </div>
       ) : null}
-      <div className="overflow-hidden rounded-xl border border-(--ds-card-border) bg-(--ds-card-bg) shadow-[inset_0_0_0_0.5px_var(--ds-card-inset)]">
+      <div className="overflow-hidden rounded-xl border border-(--ds-card-border) bg-(--ds-card-bg)">
         {children}
       </div>
     </section>

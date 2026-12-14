@@ -26,7 +26,8 @@ export function Toggle({
       checked={checked}
       onChange={(event) => onChange(event.currentTarget.checked)}
       className={clsx(
-        "native-switch m-0 flex-shrink-0",
+        // WebKit draws the regular size only; System Settings uses the small one.
+        "native-switch m-0 flex-shrink-0 [zoom:0.88]",
         danger && "accent-(--ds-red)",
       )}
     />

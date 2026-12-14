@@ -2,7 +2,7 @@
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
-## Unreleased
+## v2.12.0 - 2026-12-14
 
 - new: completions for `biome`, `opencode`, `orb` / `orbctl`, `jj` (Jujutsu), `lazygit`, and `duckdb`
 - change: refresh `zoxide` (0.11), `mise` (2026.12), and `atuin` (18.26) completions with newly added subcommands and options such as `zoxide edit`, `zoxide import`, `mise skills add`, `mise bootstrap pull`, and `atuin hub`

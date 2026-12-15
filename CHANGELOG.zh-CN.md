@@ -2,6 +2,11 @@
 
 [English](./CHANGELOG.md) · **简体中文**
 
+## Unreleased
+
+- 修复：按 Tab 走到最后一个候选后会回到第一个；候选名大小写不同或属于模糊匹配时，不再改动你已输入的内容
+- 修复：开启「按 Tab 才显示」后，只有一个候选时按 Tab 会直接补全，不再只是弹出列表
+
 ## v2.12.0 - 2026-12-14
 
 - 新增：`biome`、`opencode`、`orb` / `orbctl`、`jj`（Jujutsu）、`lazygit` 和 `duckdb` 的内置补全

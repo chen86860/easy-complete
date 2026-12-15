@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { escapeInsertion, needsQuoting } from "./insertion";
+import { Shell } from "@easy-complete/api-bindings";
+import type { Suggestion } from "@easy-complete/shared/internal";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { InsertPrefixError } from "./errors";
+import {
+  createInsertionState,
+  escapeInsertion,
+  needsQuoting,
+} from "./insertion";
+import type { AutocompleteState } from "./types";
 
 describe("escapeInsertion", () => {
   it("quotes names that hold a command separator or substitution", () => {
@@ -29,5 +37,52 @@ describe("needsQuoting", () => {
     expect(needsQuoting("a;b", false)).toBe(true);
     expect(needsQuoting("a$b", false)).toBe(false);
     expect(needsQuoting("a$b", true)).toBe(true);
+  });
+});
+
+describe("insertCommonPrefix", () => {
+  const insert = vi.spyOn(Shell, "insert");
+
+  beforeEach(() => {
+    insert.mockResolvedValue(undefined);
+  });
+  afterEach(() => {
+    insert.mockReset();
+  });
+
+  const pressTab = (names: string[], selected: string, searchTerm: string) => {
+    const state = {
+      suggestions: names.map((name): Suggestion => ({ name, type: "folder" })),
+      selectedIndex: names.indexOf(selected),
+      parserResult: { searchTerm, commandIndex: 0 },
+      fuzzySearchEnabled: true,
+      settings: {},
+      figState: { buffer: `cd ${searchTerm}` },
+      command: null,
+      updateVisibilityPostInsert: () => {},
+    } as unknown as AutocompleteState;
+    createInsertionState(
+      () => {},
+      () => state,
+    ).insertCommonPrefix();
+  };
+
+  it("inserts the part of the prefix not typed yet", () => {
+    pressTab(["pack-a/", "pack-b/"], "pack-a/", "p");
+    expect(insert.mock.calls[0][0]).toBe("ack-");
+  });
+
+  it("does not retype the query only to change its case", () => {
+    const names = ["demo/", "docs/", "Dev/", "Docker/"];
+    for (const name of names) {
+      expect(() => pressTab(names, name, "d")).toThrow(InsertPrefixError);
+    }
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("does not replace the query when a fuzzy match is selected", () => {
+    const names = ["packages/", "proto/", "scripts/"];
+    expect(() => pressTab(names, "scripts/", "p")).toThrow(InsertPrefixError);
+    expect(insert).not.toHaveBeenCalled();
   });
 });

@@ -26,12 +26,10 @@ const SOFTWARE_DESCRIPTION: Record<Locale, string> = {
   "zh-CN": HOME_DESCRIPTION_ZH,
 };
 
-export function siteOrigin(): string {
-  if (typeof window !== "undefined") {
-    return window.location.origin;
-  }
+export const SITE_ORIGIN = "https://easy-complete.emmmm.dev";
 
-  return "__SITE_ORIGIN__";
+export function siteOrigin(): string {
+  return SITE_ORIGIN;
 }
 
 function absoluteUrl(path: string): string {

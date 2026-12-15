@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+# Cloudflare AI Labyrinth serves generated decoy pages under this path; keep
+# them out of the crawl queue.
+Disallow: /cdn-cgi/content
+
+Sitemap: https://easy-complete.emmmm.dev/sitemap.xml

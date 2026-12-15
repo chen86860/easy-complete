@@ -15,8 +15,8 @@
  *      endpoint (google.com/ping) was retired in January 2024. It means
  *      "re-fetch my sitemap", NOT "re-index these URLs" — what actually decides
  *      whether Google comes back to a page is the `lastmod` in the sitemap, so
- *      this is only worth anything if `INDEXABLE_ROUTES` in `src/server.ts`
- *      carries honest dates. Bump a date only when that page's copy changes.
+ *      this is only worth anything if `public/sitemap.xml` carries honest
+ *      dates. Bump a date only when that page's copy changes.
  *      Google still has no per-URL reindex API for ordinary pages: the Indexing
  *      API officially covers JobPosting and BroadcastEvent only, which this
  *      site is not — so we don't touch it.

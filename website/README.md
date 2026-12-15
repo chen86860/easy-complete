@@ -4,7 +4,7 @@ Marketing site for [Easy Complete](https://github.com/chen86860/easy-complete), 
 Claude Design source (`Easy Complete.dc.html`).
 
 **Stack:** TanStack Start + React + TypeScript + Tailwind CSS v4, deployed on Cloudflare
-Workers with server-side rendering through `@cloudflare/vite-plugin`.
+Workers with build-time static prerendering through `@cloudflare/vite-plugin`.
 
 ## Develop
 
@@ -27,10 +27,11 @@ pnpm cf-dev       # build + run the Worker locally via Wrangler
 pnpm deploy       # build + wrangler deploy
 ```
 
-Wrangler config lives in `wrangler.jsonc`. The custom server entry (`src/server.ts`) wraps the
-TanStack Start Worker entry so the site can keep `/robots.txt`, `/sitemap.xml`, and production
-origin injection for canonical/Open Graph URLs. Download CTAs link directly to the latest GitHub
-Release DMG.
+Wrangler config lives in `wrangler.jsonc`. Every marketing and docs page is prerendered to
+static HTML at build time (`vite.config.ts`) and served from Cloudflare Workers Assets alongside
+`public/robots.txt` and `public/sitemap.xml`. The custom Worker entry (`src/server.ts`) handles
+permanent redirects for retired/case-variant URLs and fallback 404 responses. Download CTAs link
+directly to the latest GitHub Release DMG.
 
 ## Structure
 

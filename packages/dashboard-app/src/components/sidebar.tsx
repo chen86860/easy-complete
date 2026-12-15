@@ -67,7 +67,7 @@ export function Sidebar({
           return (
             <button
               className={clsx(
-                "dashboard-sidebar-item mb-0.5 flex h-8 w-full items-center gap-2 rounded-lg border-0 px-1.5 text-left",
+                "dashboard-sidebar-item flex h-8 w-full items-center gap-2 rounded-lg border-0 px-1.5 text-left",
                 "font-sans text-[13px]",
                 active
                   ? "dashboard-sidebar-item-active font-semibold"

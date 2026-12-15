@@ -231,7 +231,7 @@ export function ThemePicker({
       role="radiogroup"
       aria-label={t("theme.title")}
       onKeyDown={onKeyDown}
-      className="space-y-5 px-4 pb-4 pt-3.5"
+      className="space-y-5 px-2.5 pb-4 pt-3.5"
     >
       {groups.map(({ key, label, themes }) => {
         if (themes.length === 0) {

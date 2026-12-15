@@ -2,6 +2,11 @@
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- change: Settings › Autocomplete has a Command Sources group for `--help` learning and its cache
+- change: Only Complete Installed Commands is no longer shown in Settings and stays on. If it hides a command you do have, turn it off with `ec settings autocomplete.onlyInstalledCommands false`
+
 ## v2.12.0 - 2026-12-14
 
 - new: completions for `biome`, `opencode`, `orb` / `orbctl`, `jj` (Jujutsu), `lazygit`, and `duckdb`

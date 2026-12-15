@@ -2,6 +2,11 @@
 
 [English](./CHANGELOG.md) · **简体中文**
 
+## Unreleased
+
+- 变更：设置「补全」新增「命令来源」分组，放「从帮助信息学习命令」和它的缓存
+- 变更：「仅补全已安装的命令」不再显示在设置里，默认保持开启。如果已安装的命令没有补全，可运行 `ec settings autocomplete.onlyInstalledCommands false` 关闭
+
 ## v2.12.0 - 2026-12-14
 
 - 新增：`biome`、`opencode`、`orb` / `orbctl`、`jj`（Jujutsu）、`lazygit` 和 `duckdb` 的内置补全

@@ -24,7 +24,8 @@ pnpm preview      # preview the production build locally
 
 ```bash
 pnpm cf-dev       # build + run the Worker locally via Wrangler
-pnpm deploy       # build + wrangler deploy
+pnpm deploy       # build + wrangler deploy + notify search engines
+pnpm deploy:ci    # wrangler deploy + notify search engines (Cloudflare Workers Builds deploy command)
 ```
 
 Wrangler config lives in `wrangler.jsonc`. Every marketing and docs page is prerendered to

@@ -2,6 +2,10 @@
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- fix: GitHub CLI 2.107 completions include review attachments and repository hash algorithms
+
 ## v2.12.0 - 2026-12-14
 
 - new: completions for `biome`, `opencode`, `orb` / `orbctl`, `jj` (Jujutsu), `lazygit`, and `duckdb`

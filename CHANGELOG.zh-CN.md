@@ -2,6 +2,10 @@
 
 [English](./CHANGELOG.md) · **简体中文**
 
+## Unreleased
+
+- 修复：GitHub CLI 2.107 补全支持 PR 审核附件和仓库哈希算法选项
+
 ## v2.12.0 - 2026-12-14
 
 - 新增：`biome`、`opencode`、`orb` / `orbctl`、`jj`（Jujutsu）、`lazygit` 和 `duckdb` 的内置补全

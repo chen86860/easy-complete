@@ -234,7 +234,7 @@ There is no spec for the AWS CLI or the Azure CLI. Their specs (`aws`, 419 files
 ## Toolchain Versions
 
 - Rust: `1.97.0` (pinned in `rust-toolchain.toml`), edition 2024
-- Node: `>=24 <25`
+- Node: `>=24.15.0 <25`
 - pnpm: `11.14.0` (pinned in `packageManager`)
 - biome for TypeScript lint and format; rustfmt and clippy for Rust
 - Turborepo handles the TypeScript build graph

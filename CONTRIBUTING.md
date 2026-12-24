@@ -77,7 +77,7 @@ node scripts/sync-bundled-specs.mjs
 Easy Complete is macOS only and builds on Apple silicon. You need:
 
 - Rust, at the version pinned in `rust-toolchain.toml` (rustup installs it for you)
-- Node.js 24 and pnpm 11 (`corepack enable` picks up the pinned pnpm)
+- Node.js 24 (24.15 or later) and pnpm 11 (`corepack enable` picks up the pinned pnpm)
 - Xcode Command Line Tools, and `brew install fish shellcheck` for the shell-integration tests in `ec_cli`
 
 ```bash

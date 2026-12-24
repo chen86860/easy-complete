@@ -2869,7 +2869,7 @@ const completionSpec: Fig.Spec = {
               name: "--attach",
               description:
                 "Attach an image or video file, in '<file>#<image alt text>' format",
-              isRepeatable: 50,
+              isRepeatable: true,
               args: { name: "file", template: "filepaths" },
             },
             { name: ["-a", "--approve"], description: "Approve pull request" },

@@ -6,6 +6,8 @@
 
 - change: Settings › Autocomplete has a Command Sources group for `--help` learning and its cache
 - change: Only Complete Installed Commands is no longer shown in Settings and stays on. If it hides a command you do have, turn it off with `ec settings autocomplete.onlyInstalledCommands false`
+- fix: Tab returns to the first suggestion after the last one, and no longer changes what you typed while stepping through names that differ in case or match fuzzily
+- fix: with Show Only After Tab on, Tab completes a single match directly instead of only opening the list
 
 ## v2.12.0 - 2026-12-14
 

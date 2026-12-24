@@ -249,11 +249,19 @@ const makeInsertCommonPrefix =
     }
 
     const uncasedSharedPrefix = longestCommonPrefix(sameTypeSuggestionNames);
-    const sharedPrefix = makeArray(selectedItem.name || [])[0].slice(
-      0,
-      uncasedSharedPrefix.length,
-    );
-    if (!sharedPrefix || sharedPrefix === queryTerm) {
+    const selectedName = makeArray(selectedItem.name || [])[0] ?? "";
+    // A fuzzy match need not start with the typed text. The prefix is cut from
+    // the selected name, so inserting it would replace what was typed.
+    if (!selectedName.toLowerCase().startsWith(queryTerm.toLowerCase())) {
+      throw new InsertPrefixError("Selected item does not extend the query");
+    }
+    const sharedPrefix = selectedName.slice(0, uncasedSharedPrefix.length);
+    // Compared without case: retyping "d" as "D" adds nothing, re-sorts the
+    // list, and flips back on the next lowercase item.
+    if (
+      !sharedPrefix ||
+      sharedPrefix.toLowerCase() === queryTerm.toLowerCase()
+    ) {
       throw new InsertPrefixError("No remaining prefix to insert");
     }
     // A prefix is typed bare, so one whose untyped part needs quoting is not

@@ -53,10 +53,10 @@ export const useAutocompleteKeypressCallback = (
   const scrollWrapAround = settings[SETTINGS.SCROLL_WRAP_AROUND];
 
   const navigate = useCallback(
-    (delta: number, hideOnNegative = false) => {
+    (delta: number, { hideOnNegative = false, wrap = false } = {}) => {
       let newIndex = selectedIndex + delta;
       let newVisibleState = visibleState;
-      if (scrollWrapAround && suggestions.length > 0) {
+      if ((wrap || scrollWrapAround) && suggestions.length > 0) {
         newIndex = (newIndex + suggestions.length) % suggestions.length;
       } else if (newIndex === -1 && hideOnNegative) {
         newVisibleState = Visibility.HIDDEN_UNTIL_KEYPRESS;
@@ -76,12 +76,13 @@ export const useAutocompleteKeypressCallback = (
     (notification) => {
       const { action, keypress, context: shellContext } = notification;
       logger.debug("Handling keypress", { notification, keypress, action });
+      const isTab = keypress?.appleKeyCode === KeyCode.TAB;
 
       setFigState((prev) => ({ ...prev, shellContext }));
 
       if (
         getSetting<boolean>(SETTINGS.ONLY_SHOW_ON_TAB) &&
-        keypress?.appleKeyCode === KeyCode.TAB &&
+        isTab &&
         visibleState !== Visibility.VISIBLE
       ) {
         if (suggestions.length === 1) {
@@ -96,10 +97,10 @@ export const useAutocompleteKeypressCallback = (
       }
       switch (action) {
         case AutocompleteAction.NAVIGATE_UP:
-          navigate(-1, true);
+          navigate(-1, { hideOnNegative: true });
           break;
         case AutocompleteAction.NAVIGATE_DOWN:
-          navigate(1);
+          navigate(1, { wrap: isTab });
           break;
         case AutocompleteAction.INSERT_SELECTED:
           insertTextForItem(selectedItem);
@@ -115,7 +116,7 @@ export const useAutocompleteKeypressCallback = (
           try {
             insertCommonPrefix();
           } catch (_err) {
-            navigate(1);
+            navigate(1, { wrap: true });
           }
           break;
         case AutocompleteAction.INSERT_COMMON_PREFIX_OR_INSERT_SELECTED:

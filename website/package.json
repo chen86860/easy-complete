@@ -10,6 +10,7 @@
     "build": "vite build && tsc --noEmit",
     "preview": "vite preview",
     "deploy": "pnpm build && wrangler deploy && pnpm run notify",
+    "deploy:ci": "wrangler deploy && pnpm run notify",
     "cf-dev": "pnpm build && wrangler dev",
     "cf-typegen": "wrangler types",
     "notify": "node --env-file-if-exists=.env.local --env-file-if-exists=.env --experimental-strip-types scripts/notify-search-engines.ts",
@@ -33,7 +34,7 @@
     "@vitejs/plugin-react": "^6.0.5",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
-    "vite": "^8.3.3",
+    "vite": "^8.3.7",
     "wrangler": "^4.155.0"
   }
 }

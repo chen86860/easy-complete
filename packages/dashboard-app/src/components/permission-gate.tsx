@@ -95,7 +95,7 @@ function PermissionRow({
               type="button"
               disabled={busy}
               onClick={() => onSkip(permission.id)}
-              className="mac-button"
+              className="mac-button mac-button-large"
             >
               {t("permission.skip")}
             </button>
@@ -105,7 +105,7 @@ function PermissionRow({
             disabled={busy || blocked}
             onClick={() => onRepair(permission.id)}
             className={clsx(
-              "mac-button min-w-[130px]",
+              "mac-button mac-button-large min-w-[130px]",
               primary && "mac-button-primary",
             )}
           >
@@ -177,7 +177,7 @@ export function PermissionGate({
           </p>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-(--ds-card-border) bg-(--ds-card-bg) shadow-[inset_0_0_0_0.5px_var(--ds-card-inset)]">
+        <div className="overflow-hidden rounded-xl border border-(--ds-card-border) bg-(--ds-card-bg)">
           {permissions.map((permission) => (
             <PermissionRow
               key={permission.id}
@@ -196,7 +196,7 @@ export function PermissionGate({
             type="button"
             onClick={onRefresh}
             disabled={refreshing || repairing !== null}
-            className="mac-button"
+            className="mac-button mac-button-large"
           >
             {refreshing ? t("permission.checking") : t("permission.checkAgain")}
           </button>
@@ -205,7 +205,7 @@ export function PermissionGate({
               type="button"
               onClick={onRepairAll}
               disabled={repairing !== null}
-              className="mac-button mac-button-primary"
+              className="mac-button mac-button-large mac-button-primary"
             >
               {repairing ? t("permission.working") : t("permission.fixAll")}
             </button>
@@ -213,7 +213,7 @@ export function PermissionGate({
         </div>
 
         {/* Same card, padding and type as the permission rows above. */}
-        <div className="mt-8 overflow-hidden rounded-xl border border-(--ds-card-border) bg-(--ds-card-bg) shadow-[inset_0_0_0_0.5px_var(--ds-card-inset)]">
+        <div className="mt-8 overflow-hidden rounded-xl border border-(--ds-card-border) bg-(--ds-card-bg)">
           <div className="flex items-center justify-between gap-5 px-3.5 py-3">
             <div className="min-w-0 flex-1">
               <div

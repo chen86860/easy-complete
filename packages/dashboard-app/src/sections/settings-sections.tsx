@@ -213,42 +213,6 @@ export function AutocompleteSection({
           />
         </Row>
         <Row
-          label={t("behavior.helpFallback")}
-          description={t("behavior.helpFallbackDescription")}
-        >
-          <Toggle
-            checked={helpFallbackOn}
-            onChange={(value) => set(SETTINGS.HELP_FALLBACK, value)}
-          />
-        </Row>
-        {helpFallbackOn && (
-          <Row
-            label={t("behavior.clearHelpCache")}
-            description={t("behavior.clearHelpCacheDescription")}
-          >
-            <button
-              type="button"
-              className="mac-button"
-              onClick={() => void handleClearHelpCache()}
-            >
-              {helpCacheCleared
-                ? t("behavior.clearHelpCacheDone")
-                : t("behavior.clearHelpCacheButton")}
-            </button>
-          </Row>
-        )}
-        <Row
-          label={t("behavior.onlyInstalledCommands")}
-          description={t("behavior.onlyInstalledCommandsDescription")}
-        >
-          <Toggle
-            checked={Boolean(
-              settingOrDefault(settings, SETTINGS.ONLY_INSTALLED_COMMANDS),
-            )}
-            onChange={(value) => set(SETTINGS.ONLY_INSTALLED_COMMANDS, value)}
-          />
-        </Row>
-        <Row
           label={t("autocomplete.disableForCommands")}
           description={t("autocomplete.disableForCommandsDescription")}
           last
@@ -263,6 +227,36 @@ export function AutocompleteSection({
             }
           />
         </Row>
+      </Card>
+
+      <Card title={t("autocomplete.commandSources")}>
+        <Row
+          label={t("behavior.helpFallback")}
+          description={t("behavior.helpFallbackDescription")}
+          last={!helpFallbackOn}
+        >
+          <Toggle
+            checked={helpFallbackOn}
+            onChange={(value) => set(SETTINGS.HELP_FALLBACK, value)}
+          />
+        </Row>
+        {helpFallbackOn && (
+          <Row
+            label={t("behavior.clearHelpCache")}
+            description={t("behavior.clearHelpCacheDescription")}
+            last
+          >
+            <button
+              type="button"
+              className="mac-button"
+              onClick={() => void handleClearHelpCache()}
+            >
+              {helpCacheCleared
+                ? t("behavior.clearHelpCacheDone")
+                : t("behavior.clearHelpCacheButton")}
+            </button>
+          </Row>
+        )}
       </Card>
 
       <Card title={t("behavior.suggestions")}>
@@ -346,11 +340,7 @@ export function AutocompleteSection({
         </Row>
         {showAutoExecute ? (
           <>
-            <Row
-              label={t("behavior.executeAfterTrailingSpace")}
-              description={t("behavior.executeAfterTrailingSpaceDescription")}
-              nested
-            >
+            <Row label={t("behavior.executeAfterTrailingSpace")} nested>
               <Toggle
                 checked={Boolean(
                   settingOrDefault(
@@ -401,10 +391,7 @@ export function AutocompleteSection({
             onChange={(value) => set(SETTINGS.HISTORY_MODE, value)}
           />
         </Row>
-        <Row
-          label={t("behavior.mergeAllShells")}
-          description={t("behavior.mergeAllShellsDescription")}
-        >
+        <Row label={t("behavior.mergeAllShells")}>
           <Toggle
             checked={Boolean(
               settingOrDefault(settings, SETTINGS.HISTORY_MERGE_SHELLS),
@@ -488,11 +475,7 @@ export function AppearanceSection({
             onChange={(value) => set(SETTINGS.WIDTH, value)}
           />
         </Row>
-        <Row
-          label={t("appearance.maxHeight")}
-          description={t("appearance.maxHeightDescription")}
-          last
-        >
+        <Row label={t("appearance.maxHeight")} last>
           <NumberInput
             value={Number(settingOrDefault(settings, SETTINGS.HEIGHT))}
             min={80}
@@ -649,11 +632,7 @@ export function AboutSection({
             onChange={(value) => set(SETTINGS.TELEMETRY_ENABLED, value)}
           />
         </Row>
-        <Row
-          label={t("about.privacyPolicy")}
-          description={t("about.privacyPolicyDescription")}
-          last
-        >
+        <Row label={t("about.privacyPolicy")} last>
           <AboutLinkButton
             href={PRIVACY_URL}
             label={t("about.viewPolicy")}

@@ -40,10 +40,10 @@ export function DashboardContent({
       <header
         className={clsx(
           "flex h-[52px] flex-shrink-0 items-center border-b px-5",
-          scrolled ? "border-(--ds-separator)" : "border-transparent",
+          scrolled ? "border-(--ds-sidebar-border)" : "border-transparent",
         )}
       >
-        <h2 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-(--ds-label)">
+        <h2 className="dashboard-title m-0 text-[15px] font-semibold tracking-[-0.01em] text-(--ds-label)">
           {titles[section]}
         </h2>
       </header>

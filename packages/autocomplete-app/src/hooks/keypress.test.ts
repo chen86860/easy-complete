@@ -1,0 +1,97 @@
+import { type Keybindings, Shell } from "@easy-complete/api-bindings";
+import {
+  SETTINGS,
+  type SettingsMap,
+  updateSettings,
+} from "@easy-complete/api-bindings-wrappers";
+import type { Suggestion } from "@easy-complete/shared/internal";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AutocompleteAction } from "../actions";
+import { useAutocompleteStore } from "../state";
+import { Visibility } from "../state/types";
+import { useAutocompleteKeypressCallback } from "./keypress";
+
+type Callback = Parameters<typeof Keybindings.pressed>[0];
+
+const noop = () => {};
+const insert = vi.spyOn(Shell, "insert");
+let root: Root;
+let callback: Callback;
+
+function Harness() {
+  callback = useAutocompleteKeypressCallback(noop, noop, noop);
+  return null;
+}
+
+const setup = (
+  names: string[],
+  visibleState: Visibility,
+  settings: SettingsMap = {},
+) => {
+  updateSettings(settings);
+  useAutocompleteStore.setState({
+    suggestions: names.map((name): Suggestion => ({ name, type: "arg" })),
+    selectedIndex: 0,
+    visibleState,
+  });
+  root = createRoot(document.createElement("div"));
+  act(() => root.render(createElement(Harness)));
+};
+
+/** Sends what the desktop app does: the key code for Tab, none for other keys. */
+const press = (action: AutocompleteAction, key?: "tab") => {
+  const keypress = key === "tab" ? { appleKeyCode: 48 } : undefined;
+  act(() => {
+    callback({ action, keypress } as Parameters<Callback>[0]);
+  });
+  return useAutocompleteStore.getState();
+};
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  insert.mockReset();
+  insert.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  updateSettings({});
+  vi.unstubAllGlobals();
+});
+
+describe("stepping through the list", () => {
+  const steps = (action: AutocompleteAction, key?: "tab") =>
+    [1, 2, 3].map(() => press(action, key).selectedIndex);
+
+  it.each([
+    AutocompleteAction.INSERT_COMMON_PREFIX_OR_NAVIGATE_DOWN,
+    AutocompleteAction.NAVIGATE_DOWN,
+  ])("returns to the first item after the last on Tab (%s)", (action) => {
+    setup(["add", "build", "clean"], Visibility.VISIBLE);
+    expect(steps(action, "tab")).toEqual([1, 2, 0]);
+  });
+
+  it("stops at the last item on the down arrow", () => {
+    setup(["add", "build", "clean"], Visibility.VISIBLE);
+    expect(steps(AutocompleteAction.NAVIGATE_DOWN)).toEqual([1, 2, 2]);
+  });
+});
+
+describe("Show Only After Tab", () => {
+  const settings = { [SETTINGS.ONLY_SHOW_ON_TAB]: true };
+
+  it("completes a single match on Tab", () => {
+    setup(["commit"], Visibility.HIDDEN_UNTIL_SHOWN, settings);
+    press(AutocompleteAction.SHOW_AUTOCOMPLETE, "tab");
+    expect(insert.mock.calls[0][0]).toBe("commit");
+  });
+
+  it("opens the list on Tab when there are several matches", () => {
+    setup(["commit", "config"], Visibility.HIDDEN_UNTIL_SHOWN, settings);
+    const state = press(AutocompleteAction.SHOW_AUTOCOMPLETE, "tab");
+    expect(state.visibleState).toBe(Visibility.VISIBLE);
+    expect(insert).not.toHaveBeenCalled();
+  });
+});

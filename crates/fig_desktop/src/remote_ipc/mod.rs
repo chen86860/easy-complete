@@ -5,7 +5,7 @@ use base64::prelude::*;
 use bytes::BytesMut;
 use fig_proto::fig::server_originated_message::Submessage as ServerOriginatedSubMessage;
 use fig_proto::fig::{
-    EditBufferChangedNotification, HistoryUpdatedNotification, KeybindingPressedNotification,
+    EditBufferChangedNotification, HistoryUpdatedNotification, KeyEvent, KeybindingPressedNotification,
     LocationChangedNotification, Notification, NotificationType, Process, ProcessChangedNotification,
     ServerOriginatedMessage, ShellPromptReturnedNotification,
 };
@@ -263,7 +263,7 @@ impl fig_remote_ipc::RemoteHookHandler for RemoteHook {
 
     async fn intercepted_key(
         &mut self,
-        InterceptedKeyHook { action, context, .. }: InterceptedKeyHook,
+        InterceptedKeyHook { action, context, key }: InterceptedKeyHook,
         _session_id: Uuid,
     ) -> Result<Option<clientbound::response::Response>> {
         debug!(%action, "Intercepted Key Action");
@@ -274,7 +274,7 @@ impl fig_remote_ipc::RemoteHookHandler for RemoteHook {
                 Notification {
                     r#type: Some(fig_proto::fig::notification::Type::KeybindingPressedNotification(
                         KeybindingPressedNotification {
-                            keypress: None,
+                            keypress: tab_keypress(&key),
                             action: Some(action),
                             context,
                         },
@@ -286,6 +286,16 @@ impl fig_remote_ipc::RemoteHookHandler for RemoteHook {
 
         Ok(None)
     }
+}
+
+/// The autocomplete app treats Tab differently from other keys bound to the same action, and looks
+/// for it by its macOS key code. No other key is looked at, so only Tab is reported.
+fn tab_keypress(key: &str) -> Option<KeyEvent> {
+    const APPLE_KEY_CODE_TAB: i32 = 48;
+    (key == "\t").then(|| KeyEvent {
+        apple_key_code: Some(APPLE_KEY_CODE_TAB),
+        ..Default::default()
+    })
 }
 
 /// figterm reports the terminal's display name ("iTerm 2"); telemetry uses the internal id
@@ -304,7 +314,16 @@ fn terminal_internal_id(display_name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::terminal_internal_id;
+    use super::{tab_keypress, terminal_internal_id};
+
+    #[test]
+    fn only_a_plain_tab_is_reported_as_a_keypress() {
+        assert_eq!(tab_keypress("\t").and_then(|key| key.apple_key_code), Some(48));
+        // Shift+Tab, the down arrow, and a key with no text
+        for key in ["\x1b[Z", "\x1b[B", ""] {
+            assert!(tab_keypress(key).is_none(), "{key:?}");
+        }
+    }
 
     #[test]
     fn terminal_display_names_map_to_internal_ids() {

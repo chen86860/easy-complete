@@ -2,6 +2,11 @@
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- fix: Tab returns to the first suggestion after the last one, and no longer changes what you typed while stepping through names that differ in case or match fuzzily
+- fix: with Show Only After Tab on, Tab completes a single match directly instead of only opening the list
+
 ## v2.12.0 - 2026-12-14
 
 - new: completions for `biome`, `opencode`, `orb` / `orbctl`, `jj` (Jujutsu), `lazygit`, and `duckdb`

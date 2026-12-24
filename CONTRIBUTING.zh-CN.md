@@ -71,7 +71,7 @@ node scripts/sync-bundled-specs.mjs
 Easy Complete 只支持 macOS，在 Apple 芯片上构建。你需要：
 
 - Rust，版本以 `rust-toolchain.toml` 为准（rustup 会自动安装）
-- Node.js 24 和 pnpm 11（`corepack enable` 会使用锁定的 pnpm 版本）
+- Node.js 24（24.15 或更高）和 pnpm 11（`corepack enable` 会使用锁定的 pnpm 版本）
 - Xcode Command Line Tools；`ec_cli` 的 Shell 集成测试还需要 `brew install fish shellcheck`
 
 ```bash

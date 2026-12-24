@@ -7,7 +7,7 @@
   "packageManager": "pnpm@11.14.0",
   "type": "module",
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=24.15.0 <25"
   },
   "scripts": {
     "build": "turbo build",
@@ -29,6 +29,7 @@
     "@biomejs/biome": "^2.5.1",
     "@vitest/coverage-v8": "^4.1.12",
     "@vitest/ui": "^4.1.12",
+    "jsdom": "^31.3.0",
     "turbo": "^2.11.10",
     "vitest": "^4.1.12"
   }

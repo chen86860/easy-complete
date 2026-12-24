@@ -2865,6 +2865,13 @@ const completionSpec: Fig.Spec = {
             generators: ghGenerators.listPR,
           },
           options: [
+            {
+              name: "--attach",
+              description:
+                "Attach an image or video file, in '<file>#<image alt text>' format",
+              isRepeatable: true,
+              args: { name: "file", template: "filepaths" },
+            },
             { name: ["-a", "--approve"], description: "Approve pull request" },
             {
               name: ["-b", "--body"],
@@ -3640,6 +3647,11 @@ Pass '--push' to push any local commits to the new repository`,
             name: "name",
           },
           options: [
+            {
+              name: "--hash-algorithm",
+              description: "Git object hash algorithm for the new repository",
+              args: { name: "algorithm", suggestions: ["sha1", "sha256"] },
+            },
             ghOptions.confirm,
             {
               name: ["-d", "--description"],
@@ -7059,6 +7071,12 @@ For more information about output formatting flags, see 'gh help formatting'`,
           args: { name: "name", isOptional: true },
 
           options: [
+            {
+              name: "--hash-algorithm",
+              description:
+                "Git object hash algorithm for the extension repository",
+              args: { name: "algorithm", suggestions: ["sha1", "sha256"] },
+            },
             {
               name: "--precompiled",
               description:

@@ -13,6 +13,7 @@ import {
 } from "@easy-complete/api-bindings-wrappers";
 import { NamedSetState, AutocompleteState, Visibility } from "./types";
 import {
+  isCompletedByTab,
   isMatchingType,
   getNameMatch,
   getQueryTermForSuggestion,
@@ -210,6 +211,9 @@ const makeInsertCommonPrefix =
     const queryTerm = getQueryTermForSuggestion(selectedItem, searchTerm);
     if (suggestions.length === 1) {
       return insertTextForItem(selectedItem);
+    }
+    if (!isCompletedByTab(selectedItem, suggestions, searchTerm)) {
+      throw new InsertPrefixError("Selected item is only stepped past");
     }
 
     let { type: itemType } = selectedItem;

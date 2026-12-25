@@ -127,12 +127,44 @@ export const getQueryTermForSuggestion = (
   return searchTerm;
 };
 
+/**
+ * Whether Tab completes the selected row or only steps past it. The first row
+ * ("↪" aside) sets the type Tab completes: judged by its own type, a lone
+ * `--help` below the subcommands would be the only match, and get inserted on
+ * the way past. An option ranked first by past use sets no type until something
+ * is typed.
+ */
+export const isCompletedByTab = (
+  selectedItem: Suggestion,
+  suggestions: Suggestion[],
+  searchTerm: string,
+): boolean => {
+  const [first, ...rest] = suggestions.filter(
+    ({ type }) => type !== "auto-execute",
+  );
+  if (!first) return false;
+  if (
+    !searchTerm &&
+    first.type === "option" &&
+    rest.some(({ type }) => type !== "option")
+  ) {
+    return false;
+  }
+  return (
+    selectedItem.type === "auto-execute" || isMatchingType(first, selectedItem)
+  );
+};
+
 export const getCommonSuggestionPrefix = (
   selectedIndex: number,
   suggestions: Suggestion[],
+  searchTerm: string,
 ): string | null => {
   const selectedItem = suggestions[selectedIndex];
-  if (!selectedItem) {
+  if (
+    !selectedItem ||
+    !isCompletedByTab(selectedItem, suggestions, searchTerm)
+  ) {
     return null;
   }
   let { type: itemType } = selectedItem;

@@ -90,6 +90,21 @@ describe("stepping through the list", () => {
     setup(args("add", "build", "clean"), Visibility.VISIBLE);
     expect(steps(AutocompleteAction.NAVIGATE_DOWN)).toEqual([1, 2, 2]);
   });
+
+  const login: Suggestion = { name: "login", type: "subcommand" };
+  const status: Suggestion = { name: "status", type: "subcommand" };
+  const help: Suggestion = { name: "--help", type: "option" };
+
+  it.each([
+    ["below", [login, status, help]],
+    ["above", [help, login, status]],
+  ])("Tab steps past the only option %s other rows", (_position, rows) => {
+    setup(rows, Visibility.VISIBLE);
+    expect(
+      steps(AutocompleteAction.INSERT_COMMON_PREFIX_OR_NAVIGATE_DOWN, "tab"),
+    ).toEqual([1, 2, 0]);
+    expect(insert).not.toHaveBeenCalled();
+  });
 });
 
 describe("Show Only After Tab", () => {

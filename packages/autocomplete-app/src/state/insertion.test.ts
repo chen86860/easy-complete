@@ -50,10 +50,23 @@ describe("insertCommonPrefix", () => {
     insert.mockReset();
   });
 
-  const pressTab = (names: string[], selected: string, searchTerm: string) => {
+  /** A bare name is a folder. */
+  const pressTab = (
+    rows: (string | Suggestion)[],
+    selected: string,
+    searchTerm: string,
+  ) => {
+    const suggestions = rows.map(
+      (row): Suggestion =>
+        typeof row === "string" ? { name: row, type: "folder" } : row,
+    );
     const state = {
-      suggestions: names.map((name): Suggestion => ({ name, type: "folder" })),
-      selectedIndex: names.indexOf(selected),
+      ...createInsertionState(
+        () => {},
+        () => state,
+      ),
+      suggestions,
+      selectedIndex: suggestions.findIndex(({ name }) => name === selected),
       parserResult: { searchTerm, commandIndex: 0 },
       fuzzySearchEnabled: true,
       settings: {},
@@ -61,10 +74,7 @@ describe("insertCommonPrefix", () => {
       command: null,
       updateVisibilityPostInsert: () => {},
     } as unknown as AutocompleteState;
-    createInsertionState(
-      () => {},
-      () => state,
-    ).insertCommonPrefix();
+    state.insertCommonPrefix();
   };
 
   it("inserts the part of the prefix not typed yet", () => {
@@ -84,5 +94,32 @@ describe("insertCommonPrefix", () => {
     const names = ["packages/", "proto/", "scripts/"];
     expect(() => pressTab(names, "scripts/", "p")).toThrow(InsertPrefixError);
     expect(insert).not.toHaveBeenCalled();
+  });
+
+  const option = (name: string): Suggestion => ({ name, type: "option" });
+
+  it("inserts nothing for options below rows of another type", () => {
+    const rows = ["build/", "docs/", option("--debug"), option("-f")];
+    for (const name of ["--debug", "-f"]) {
+      expect(() => pressTab(rows, name, "")).toThrow(InsertPrefixError);
+    }
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("completes the only folder above options", () => {
+    pressTab(["src/", "../", option("-l")], "src/", "");
+    expect(insert.mock.calls[0][0]).toBe("src/");
+  });
+
+  it("completes the only option once a dash is typed", () => {
+    const fuzzy: Suggestion = { name: "setup-git", type: "subcommand" };
+    pressTab([option("--help"), fuzzy], "--help", "-");
+    expect(insert.mock.calls[0][0]).toBe("-help");
+  });
+
+  it("completes the row below ↪", () => {
+    const run: Suggestion = { name: "..", type: "auto-execute" };
+    pressTab([run, "../"], "../", "..");
+    expect(insert.mock.calls[0][0]).toBe("/");
   });
 });

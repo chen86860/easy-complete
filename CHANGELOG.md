@@ -8,7 +8,7 @@
 - change: the settings window matches macOS System Settings more closely: smaller switches and buttons, updated spacing and colors, and a title and sidebar that dim when the window is inactive
 - change: Settings › Autocomplete has a Command Sources group for `--help` learning and its cache
 - change: Only Complete Installed Commands is no longer shown in Settings and stays on. If it hides a command you do have, turn it off with `ec settings autocomplete.onlyInstalledCommands false`
-- fix: Tab returns to the first suggestion after the last one, and no longer changes what you typed while stepping through names that differ in case or match fuzzily
+- fix: Tab returns to the first suggestion after the last one; stepping through the list no longer inserts an option such as `--help` on the way, or changes what you typed when names differ in case or match fuzzily
 - fix: with Show Only After Tab on, Tab completes a single match directly instead of only opening the list
 
 ## v2.12.0 - 2026-12-14

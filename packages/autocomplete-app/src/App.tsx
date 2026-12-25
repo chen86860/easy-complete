@@ -148,8 +148,8 @@ function App() {
   );
 
   const commonPrefix = useMemo(
-    () => getCommonSuggestionPrefix(selectedIndex, suggestions),
-    [selectedIndex, suggestions],
+    () => getCommonSuggestionPrefix(selectedIndex, suggestions, searchTerm),
+    [selectedIndex, suggestions, searchTerm],
   );
 
   useEffect(() => {

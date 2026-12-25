@@ -162,24 +162,32 @@ describe("getCommonSuggestionPrefix", () => {
   ];
 
   it("returns null without type", () => {
-    expect(getCommonSuggestionPrefix(0, suggestions)).toBe(null);
-    expect(getCommonSuggestionPrefix(100, suggestions)).toBe(null);
+    expect(getCommonSuggestionPrefix(0, suggestions, "")).toBe(null);
+    expect(getCommonSuggestionPrefix(100, suggestions, "")).toBe(null);
   });
 
   it("filters out elements of different types", () => {
-    expect(getCommonSuggestionPrefix(1, suggestions)).toBe("com");
-    expect(getCommonSuggestionPrefix(2, suggestions)).toBe("com");
-    for (let i = 4; i < 7; i += 1) {
-      expect(getCommonSuggestionPrefix(i, suggestions)).toBe("foo");
+    const subcommandsFirst = suggestions.slice(1);
+    for (let i = 0; i < 2; i += 1) {
+      expect(getCommonSuggestionPrefix(i, subcommandsFirst, "")).toBe("com");
+    }
+    const filesFirst = suggestions.slice(4);
+    for (let i = 0; i < 3; i += 1) {
+      expect(getCommonSuggestionPrefix(i, filesFirst, "")).toBe("foo");
     }
   });
 
+  it("returns null for a row of another type than the first", () => {
+    const subcommandsFirst = suggestions.slice(1);
+    expect(getCommonSuggestionPrefix(3, subcommandsFirst, "")).toBe(null);
+  });
+
   it("returns null for auto-execute type", () => {
-    expect(getCommonSuggestionPrefix(7, suggestions)).toBe(null);
+    expect(getCommonSuggestionPrefix(7, suggestions, "")).toBe(null);
   });
 
   it("works with suggestions without names", () => {
-    expect(getCommonSuggestionPrefix(9, suggestions)).toBe("");
+    expect(getCommonSuggestionPrefix(0, suggestions.slice(9), "")).toBe("");
   });
 });
 

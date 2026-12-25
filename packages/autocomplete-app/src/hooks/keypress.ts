@@ -85,11 +85,10 @@ export const useAutocompleteKeypressCallback = (
         isTab &&
         visibleState !== Visibility.VISIBLE
       ) {
-        if (suggestions.length === 1) {
-          insertTextForItem(suggestions[0]);
-          return undefined;
-        }
+        // Showing recomputes the list, which can be out of date while hidden.
         setVisibleState(Visibility.VISIBLE);
+        const { suggestions: current } = useAutocompleteStore.getState();
+        if (current.length === 1) insertTextForItem(current[0]);
         return undefined;
       }
       if (!selectedItem) {

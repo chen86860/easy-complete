@@ -7,6 +7,7 @@ mod file_watcher;
 mod install;
 mod local_ipc;
 pub mod notification_bus;
+mod onboarding;
 mod platform;
 pub mod protocol;
 mod remote_ipc;
@@ -169,7 +170,7 @@ async fn main() -> ExitCode {
     tokio::spawn(async {
         loop {
             fig_telemetry::purge_if_disabled();
-            fig_telemetry::maybe_send_daily_heartbeat().await;
+            fig_telemetry::maybe_send_daily_heartbeat(onboarding::heartbeat_props()).await;
             tokio::time::sleep(std::time::Duration::from_secs(60 * 60)).await;
         }
     });

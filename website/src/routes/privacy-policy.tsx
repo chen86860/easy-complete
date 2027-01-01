@@ -54,18 +54,26 @@ const COLLECTED: Array<{ event: string; when: string; extra: string }> = [
     event: "daily_heartbeat",
     when: "At most once every 24 hours while the app is running",
     extra:
-      "Daily totals of how many times completions were shown and accepted — numbers only",
+      "Daily totals of how many times completions were shown and accepted — numbers only — and which setup steps are still missing (Accessibility, shell integration)",
   },
   {
     event: "first_terminal_session / first_autocomplete_shown / first_autocomplete_accepted",
     when: "Once per install: the first time a terminal connects, a suggestion appears, and a suggestion is accepted",
-    extra: "—",
+    extra: "Seconds since the app was installed",
   },
   {
     event:
       "onboarding_shell_integration_ready / onboarding_accessibility_granted / onboarding_install_failed",
     when: "Once per install when a setup step succeeds; the failure event each time a shell integration install fails",
-    extra: "Which component failed (on failure)",
+    extra:
+      "Seconds since the app was installed; which component failed (on failure)",
+  },
+  {
+    event:
+      "onboarding_gate_shown / onboarding_step_attempted / onboarding_gate_closed",
+    when: "When the setup screen appears, each time one of its buttons sets up a step, and when the window is closed or the app quits before setup is finished",
+    extra:
+      "Which setup steps are still missing, the step and whether it worked, and how many seconds the screen was open",
   },
   {
     event:
@@ -210,6 +218,12 @@ function PrivacyPage() {
           </table>
         </div>
         <p className={PARAGRAPH}>
+          On a fresh install, events stay on your Mac until you have seen the
+          usage data switch on the setup screen: they are sent once you press a
+          button on that screen, finish it, or close it after it has been open
+          for a few seconds. Turn the switch off first and nothing is sent.
+        </p>
+        <p className={PARAGRAPH}>
           Completion usage is aggregated locally into plain counters and
           reported once per day as totals. Here is an example heartbeat event,
           with the PostHog project API key omitted:
@@ -325,8 +339,8 @@ function PrivacyPage() {
           </li>
           <li>
             <code className={CODE_INLINE}>telemetry_queue.jsonl</code> in the
-            same folder: up to 200 events waiting to be sent after setup or
-            retried after a network failure. Disabling telemetry clears this
+            same folder: up to 200 events held until you have seen the setup screen,
+            or waiting to be retried after a network failure. Disabling telemetry clears this
             queue.
           </li>
           <li>

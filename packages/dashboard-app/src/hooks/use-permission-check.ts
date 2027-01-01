@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Install, State } from "@easy-complete/api-bindings";
 import { useI18n } from "../i18n";
+import { postOnboarding, stepOutcome } from "../utils/onboarding-telemetry";
 import { terminalList } from "../utils/terminal-list";
 
 export type PermissionId = "accessibility" | "shellIntegration" | "inputMethod";
@@ -98,7 +99,10 @@ export function usePermissionCheck() {
   );
 
   const checkOne = useCallback(
-    async (id: PermissionId, options?: { preserveDetail?: boolean }) => {
+    async (
+      id: PermissionId,
+      options?: { preserveDetail?: boolean },
+    ): Promise<PermissionState> => {
       setStates((previous) => ({ ...previous, [id]: "checking" }));
       if (!options?.preserveDetail) {
         setDetails((previous) => ({ ...previous, [id]: undefined }));
@@ -113,12 +117,14 @@ export function usePermissionCheck() {
         if (installed) {
           setDetails((previous) => ({ ...previous, [id]: undefined }));
         }
+        return installed ? "ready" : "missing";
       } catch (error) {
         setStates((previous) => ({ ...previous, [id]: "error" }));
         setDetails((previous) => ({
           ...previous,
           [id]: asMessage(error, tRef.current("permission.checkError")),
         }));
+        return "error";
       }
     },
     [],
@@ -143,9 +149,14 @@ export function usePermissionCheck() {
           ...previous,
           [id]: asMessage(error, tRef.current("permission.checkError")),
         }));
-      } finally {
-        await checkOne(id, { preserveDetail: failed });
       }
+
+      const state = await checkOne(id, { preserveDetail: failed });
+      postOnboarding({
+        type: "step_attempted",
+        step: id,
+        outcome: stepOutcome(state, failed),
+      });
     },
     [checkOne],
   );

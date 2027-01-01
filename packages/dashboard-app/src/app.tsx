@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { State } from "@easy-complete/api-bindings";
+import { useState } from "react";
 import {
   settingOrDefault,
   SETTINGS,
@@ -11,6 +10,7 @@ import { Sidebar } from "./components/sidebar";
 import { useDashboardNavigation } from "./hooks/use-dashboard-navigation";
 import { useDashboardSettings } from "./hooks/use-dashboard-settings";
 import { useDashboardShortcuts } from "./hooks/use-dashboard-shortcuts";
+import { useGateTelemetry } from "./hooks/use-gate-telemetry";
 import { usePermissionCheck } from "./hooks/use-permission-check";
 import { useWindowFocus } from "./hooks/use-window-focus";
 import type { Section } from "./types";
@@ -24,12 +24,18 @@ export default function App() {
   useDashboardNavigation(setSection);
   useWindowFocus();
 
-  // A fresh install queues telemetry until the user has been past this gate and its
-  // telemetry toggle; passing it releases the queue (see fig_telemetry::hold_until_consent).
-  useEffect(() => {
-    if (permissionCheck.ready)
-      State.remove("telemetry.consent_pending").catch(() => {});
-  }, [permissionCheck.ready]);
+  const telemetryEnabled = settingOrDefault<boolean>(
+    settings,
+    SETTINGS.TELEMETRY_ENABLED,
+  );
+  // A fresh install queues telemetry until the user has seen the gate's telemetry toggle:
+  // acting on the gate or passing it releases the queue.
+  const consent = useGateTelemetry({
+    permissions: permissionCheck.permissions,
+    ready: permissionCheck.ready,
+    checking: permissionCheck.checking,
+    telemetryEnabled,
+  });
 
   return (
     <div className="relative flex h-screen select-none overflow-hidden bg-transparent font-sans text-(--ds-label) accent-(--dashboard-accent-color) overscroll-none [-webkit-touch-callout:none]">
@@ -40,14 +46,23 @@ export default function App() {
         checking={permissionCheck.checking}
         refreshing={permissionCheck.refreshing}
         repairing={permissionCheck.repairing}
-        onRefresh={permissionCheck.refresh}
-        onRepair={permissionCheck.repair}
-        onRepairAll={permissionCheck.repairAll}
-        onSkip={permissionCheck.skip}
-        telemetryEnabled={settingOrDefault<boolean>(
-          settings,
-          SETTINGS.TELEMETRY_ENABLED,
-        )}
+        onRefresh={() => {
+          consent();
+          permissionCheck.refresh();
+        }}
+        onRepair={(id) => {
+          consent();
+          permissionCheck.repair(id);
+        }}
+        onRepairAll={() => {
+          consent();
+          permissionCheck.repairAll();
+        }}
+        onSkip={(id) => {
+          consent();
+          permissionCheck.skip(id);
+        }}
+        telemetryEnabled={telemetryEnabled}
         onTelemetryChange={(value) => set(SETTINGS.TELEMETRY_ENABLED, value)}
       >
         <Sidebar

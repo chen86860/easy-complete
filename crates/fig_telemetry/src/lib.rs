@@ -15,6 +15,8 @@ const LAST_TERMINAL_KEY: &str = "telemetry.last_terminal";
 /// Set on a fresh install: events are queued on disk, not sent, until the dashboard's
 /// permission gate (which carries the telemetry toggle) has been passed.
 const CONSENT_PENDING_KEY: &str = "telemetry.consent_pending";
+/// Unix time of a fresh install, so onboarding milestones can say how long they took.
+const INSTALLED_AT_KEY: &str = "telemetry.installed_at";
 /// Every telemetry state key shares this prefix, so disabling can wipe them all.
 const STATE_KEY_PREFIX: &str = "telemetry.";
 
@@ -75,10 +77,30 @@ fn consent_pending() -> bool {
 }
 
 /// Call on a fresh install, before its first event: holds every event in the
-/// offline queue until the user has seen the telemetry toggle. The dashboard
-/// releases the hold by removing the key once its permission gate is passed.
+/// offline queue until the user has seen the telemetry toggle on the dashboard's
+/// permission gate. [`release_consent`] ends the hold.
 pub fn hold_until_consent() {
     fig_settings::state::set_value(CONSENT_PENDING_KEY, true).ok();
+    fig_settings::state::set_value(INSTALLED_AT_KEY, now_unix()).ok();
+}
+
+/// Ends the hold set by [`hold_until_consent`] and sends what was queued, if telemetry is
+/// still on. Call once the user has had the chance to turn the toggle off. A no-op when
+/// nothing is held.
+pub fn release_consent() {
+    if !consent_pending() {
+        return;
+    }
+    fig_settings::state::remove_value(CONSENT_PENDING_KEY).ok();
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        handle.spawn(flush_queue());
+    }
+}
+
+/// Whole seconds from `installed_at` to `now`, or `None` for an install that predates the
+/// timestamp or a clock that went backwards.
+fn seconds_since(installed_at: Option<i64>, now: i64) -> Option<i64> {
+    installed_at.and_then(|t| (now >= t).then_some(now - t))
 }
 
 /// Deletes everything telemetry keeps locally (device ID, counters, milestones,
@@ -325,7 +347,30 @@ pub fn track_once(event: &'static str, extra_props: Value) {
         return;
     }
     fig_settings::state::set_value(&key, true).ok();
+    let installed_at = fig_settings::state::get_int(INSTALLED_AT_KEY).ok().flatten();
+    let extra_props = match seconds_since(installed_at, now_unix()) {
+        Some(seconds) => merge_properties(extra_props, &json!({ "seconds_since_install": seconds })),
+        None => extra_props,
+    };
     track_with_props(event, extra_props);
+}
+
+/// Like [`track_with_props`], but blocks the calling thread for up to `timeout` while the
+/// event is sent, along with anything queued. For an event recorded as the app quits,
+/// when a spawned task would be dropped. Needs a multi-threaded tokio runtime.
+pub fn track_before_exit(event: &'static str, extra_props: Value, timeout: Duration) {
+    if !is_enabled() || !is_configured() {
+        return;
+    }
+    let Ok(handle) = tokio::runtime::Handle::try_current() else {
+        return;
+    };
+    let (done_tx, done_rx) = std::sync::mpsc::channel();
+    handle.spawn(async move {
+        track_blocking(event, extra_props).await;
+        done_tx.send(()).ok();
+    });
+    done_rx.recv_timeout(timeout).ok();
 }
 
 /// Like [`track_with_props`] but awaits the send. For short-lived CLI
@@ -475,9 +520,10 @@ fn now_unix() -> i64 {
 
 /// Send a `daily_heartbeat` event if the last one was ≥24h ago (or never).
 /// The event carries all accumulated [`count`] totals as `count_*` properties,
-/// which are reset on success. Call this periodically (e.g. hourly) from a
+/// which are reset on success, plus the properties `extra_props` resolves to; it is
+/// only awaited when a heartbeat is due. Call this periodically (e.g. hourly) from a
 /// long-lived process; it is a no-op when not due.
-pub async fn maybe_send_daily_heartbeat() {
+pub async fn maybe_send_daily_heartbeat(extra_props: impl Future<Output = Value>) {
     if !is_enabled() || !is_configured() || consent_pending() {
         return;
     }
@@ -487,7 +533,10 @@ pub async fn maybe_send_daily_heartbeat() {
         return;
     }
 
-    let mut props = serde_json::Map::new();
+    let mut props = match extra_props.await {
+        Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    };
     let counters = fig_settings::state::all()
         .map(|map| counter_totals(&map))
         .unwrap_or_default();
@@ -655,9 +704,20 @@ mod tests {
             ONCE_KEY_PREFIX,
             LAST_TERMINAL_KEY,
             CONSENT_PENDING_KEY,
+            INSTALLED_AT_KEY,
         ] {
             assert!(key.starts_with(STATE_KEY_PREFIX), "{key} is not purged");
         }
+    }
+
+    #[test]
+    fn seconds_since_install_needs_a_timestamp_in_the_past() {
+        assert_eq!(seconds_since(Some(1_800_000_000), 1_800_000_042), Some(42));
+        assert_eq!(seconds_since(Some(1_800_000_000), 1_800_000_000), Some(0));
+        // An install from before the timestamp existed.
+        assert_eq!(seconds_since(None, 1_800_000_000), None);
+        // A clock set back must not report a negative duration.
+        assert_eq!(seconds_since(Some(1_800_000_000), 1_700_000_000), None);
     }
 
     #[tokio::test]

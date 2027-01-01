@@ -253,6 +253,8 @@ fn close_dashboard(
         return;
     }
 
+    crate::onboarding::gate_closed(crate::onboarding::Via::Close);
+
     proxy
         .send_event(Event::PlatformBoundEvent(PlatformBoundEvent::AppWindowFocusChanged {
             window_id: DASHBOARD_ID,
@@ -1001,6 +1003,9 @@ impl WebviewManager {
                             }
                         },
                         Event::ControlFlow(new_control_flow) => {
+                            if new_control_flow == ControlFlow::Exit {
+                                crate::onboarding::gate_closed(crate::onboarding::Via::Quit);
+                            }
                             *control_flow = new_control_flow;
                         },
                         Event::ReloadTray => {
@@ -1396,6 +1401,9 @@ pub fn build_dashboard(
         .with_url(url.as_str())
         .with_ipc_handler(move |payload| {
             let body = payload.into_body();
+            if crate::onboarding::handle_ipc(&body) {
+                return;
+            }
             if body == "__ec_close_window__" {
                 proxy
                     .send_event(Event::WindowEvent {
